@@ -3,6 +3,7 @@
 
 #include "event.hpp"
 #include "area.hpp"
+#include "style.hpp"
 
 namespace lacon {
 
@@ -84,12 +85,53 @@ class Object {
     // Это не гарантирует жизнь других объектов или сохранённых указателей.
     bool send_event(EventCode code, void *param = nullptr) noexcept;
 
+    // Shared styles are borrowed and must outlive this Object or be detached first.
+    // Newest shared attachment wins equal-state ties; locals win those ties.
+    // Reattaching the same style/selector moves it to the newest position.
+    // Up to 63 attachments (including locals), as in LVGL. False on invalid
+    // selector, capacity/allocation failure; existing attachments unchanged.
+    bool add_style(const Style &style, StyleSelector selector = {}) noexcept;
+
+    // nullptr matches all styles. Any part/state are removal wildcards only.
+    // Removes owned local styles too; returns number of removed attachments.
+    uint8_t remove_style(const Style *style = nullptr, StyleSelector selector = { Part::Any, State::Any }) noexcept;
+
+    // One owned local Style per exact selector, created on first assignment.
+    // Set/remove can allocate; false leaves previous values unchanged.
+    bool set_local_style(StyleProperty property, int32_t value, StyleSelector selector = {}) noexcept;
+    bool set_local_style(StyleProperty property, Color value, StyleSelector selector = {}) noexcept;
+    bool set_local_style(StyleProperty property, const void *value, StyleSelector selector = {}) noexcept;
+    bool remove_local_style(StyleProperty property, StyleSelector selector = {}) noexcept;
+    bool get_local_style(StyleProperty property, StyleValue &value, StyleSelector selector = {}) const noexcept;
+
+    // Required states must be a subset of state(); the largest numeric mask wins.
+    // Inherited properties: requested part -> own Main -> ancestors' Main.
+    // Each ancestor uses its own state. No allocation or callbacks during lookup.
+    // find_style_value excludes defaults; false leaves value unchanged.
+    bool       find_style_value(StyleProperty property, StyleValue &value, Part part = Part::Main) const noexcept;
+    StyleValue style_value(StyleProperty property, Part part = Part::Main) const noexcept;
+
+    State state() const noexcept {
+        return state_;
+    }
+
+    bool set_state(State state) noexcept; // Rejects reserved bits/Any without changes.
+
+    // Style/state changes affect queries immediately. Geometry remains controlled
+    // by the pixel setters above until layout/style refresh is implemented.
+
   protected:
     // Производный класс явно вызывает базовый метод, если это необходимо.
     virtual void on_event(Event &event) noexcept;
 
   private:
     struct EventList;
+    struct StyleEntry;
+
+    void release_styles() noexcept;
+    bool insert_style(const Style *style, StyleSelector selector, bool local) noexcept;
+    bool set_local_style_value(StyleProperty property, StyleValue value, StyleSelector selector) noexcept;
+    bool find_style_core(StyleProperty property, StyleValue &value, Part part) const noexcept;
 
     void release_event_handlers() noexcept;
 
@@ -99,13 +141,16 @@ class Object {
     bool can_move_by(int32_t dx, int32_t dy) const noexcept;
     void move_by(int32_t dx, int32_t dy) noexcept;
 
-    Object    *parent_;
-    Object    *first_child_;
-    Object    *last_child_;
-    Object    *previous_sibling_;
-    Object    *next_sibling_;
-    EventList *event_list_;
-    Area       coords_;
+    Object     *parent_;
+    Object     *first_child_;
+    Object     *last_child_;
+    Object     *previous_sibling_;
+    Object     *next_sibling_;
+    EventList  *event_list_;
+    Area        coords_;
+    StyleEntry *styles_ = nullptr;
+    uint8_t     style_count_ = 0;
+    State       state_ = State::Default;
 };
 
 } // namespace lacon

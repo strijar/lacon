@@ -45,6 +45,8 @@ Object::~Object() noexcept {
     while (first_child_) {
         delete first_child_;
     }
+
+    release_styles();
 }
 
 Object *Object::parent() noexcept {

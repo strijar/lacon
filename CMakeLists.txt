@@ -11,6 +11,8 @@ add_library(lacon STATIC
     src/core/area.cpp
     src/core/color.cpp
     src/core/math.cpp
+    src/core/style.cpp
+    src/core/object_style.cpp
 )
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(lacon PUBLIC -fno-exceptions -fno-rtti)
@@ -27,3 +29,7 @@ target_compile_options(events PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(foundation examples/foundation/main.cpp)
 target_link_libraries(foundation PRIVATE lacon)
 target_compile_options(foundation PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(styles examples/styles/main.cpp)
+target_link_libraries(styles PRIVATE lacon)
+target_compile_options(styles PRIVATE -Wall -Wextra -Wpedantic)
