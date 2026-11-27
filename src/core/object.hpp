@@ -1,6 +1,8 @@
 #ifndef LACON_CORE_OBJECT_HPP
 #define LACON_CORE_OBJECT_HPP
 
+#include "event.hpp"
+
 namespace lacon {
 
 class Object {
@@ -12,7 +14,8 @@ class Object {
     explicit Object(Object *parent = nullptr) noexcept;
 
     // Удаляет поддерево и исключает объект из списка родителя.
-    // Деструкторы производных классов не должны менять другие узлы дерева.
+    // Деструкторы не отправляют события, не вызывают прикладные обработчики
+    // и не меняют другие узлы дерева самостоятельно.
     virtual ~Object() noexcept;
 
     Object(const Object &) = delete;
@@ -42,15 +45,43 @@ class Object {
     // Нет родителя или sibling имеет другого родителя — false без изменений.
     bool move_before(Object *sibling) noexcept;
 
+    // Тройка (code, callback, context) уникальна. Добавление выделяет память;
+    // false при отказе памяти, nullptr callback или дубликате, без изменения списка.
+    // Добавление из callback видно следующему/вложенному проходу;
+    // добавление из on_event() видно последующему проходу этого события.
+    bool add_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
+
+    // false, если регистрации нет. Удаление (включая самоудаление) сразу
+    // исключает запись из будущих вызовов; активный callback продолжает работу.
+    bool remove_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
+
+    // on_event(), затем callbacks в порядке регистрации. Сам обход не аллоцирует.
+    // true: цель жива, даже если вызван stop(); false: цель уничтожена.
+    // delete из обработчика допустим только для динамического объекта.
+    // После удаления this/предка немедленно вернуться, не обращаясь к объекту;
+    // локальные RAII-деструкторы тоже не должны обращаться к нему.
+    // После потенциально удаляющего вызова проверять свой Event::stopped().
+    // Это не гарантирует жизнь других объектов или сохранённых указателей.
+    bool send_event(EventCode code, void *param = nullptr) noexcept;
+
+  protected:
+    // Производный класс явно вызывает базовый метод, если это необходимо.
+    virtual void on_event(Event &event) noexcept;
+
   private:
+    struct EventList;
+
+    void release_event_handlers() noexcept;
+
     // Исключает из списка, сохраняя parent_ для последующей вставки.
     void unlink_from_siblings() noexcept;
 
-    Object *parent_;
-    Object *first_child_;
-    Object *last_child_;
-    Object *previous_sibling_;
-    Object *next_sibling_;
+    Object    *parent_;
+    Object    *first_child_;
+    Object    *last_child_;
+    Object    *previous_sibling_;
+    Object    *next_sibling_;
+    EventList *event_list_;
 };
 
 } // namespace lacon

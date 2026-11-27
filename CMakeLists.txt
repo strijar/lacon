@@ -5,7 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(lacon STATIC src/core/object.cpp)
+add_library(lacon STATIC
+    src/core/object.cpp
+    src/core/event.cpp
+)
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(lacon PUBLIC -fno-exceptions -fno-rtti)
 target_compile_options(lacon PRIVATE -Wall -Wextra -Wpedantic)
@@ -13,3 +16,7 @@ target_compile_options(lacon PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(object_tree examples/object_tree/main.cpp)
 target_link_libraries(object_tree PRIVATE lacon)
 target_compile_options(object_tree PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(events examples/events/main.cpp)
+target_link_libraries(events PRIVATE lacon)
+target_compile_options(events PRIVATE -Wall -Wextra -Wpedantic)

@@ -4,7 +4,7 @@ namespace lacon {
 
 Object::Object(Object *parent) noexcept
     : parent_(parent), first_child_(nullptr), last_child_(nullptr),
-      previous_sibling_(nullptr), next_sibling_(nullptr) {
+      previous_sibling_(nullptr), next_sibling_(nullptr), event_list_(nullptr) {
     if (!parent_) {
         return;
     }
@@ -19,6 +19,9 @@ Object::Object(Object *parent) noexcept
 }
 
 Object::~Object() noexcept {
+    Event::mark_deleted(this);
+    release_event_handlers();
+
     if (parent_) {
         unlink_from_siblings();
         parent_ = nullptr;
