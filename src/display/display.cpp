@@ -16,11 +16,11 @@
 
 namespace lacon {
 
-Display::Display(Object &root, DrawBuffer &buffer, FlushCallback flush, void *context) noexcept
-    : buffer_(buffer), flush_(flush), context_(context) {
+Display::Display(Object &root, DrawBuffer &buffer, DisplayOutput &output) noexcept
+    : buffer_(buffer), output_(output) {
     Layer layer(buffer);
 
-    if (!layer.valid() || root.parent_ || root.display_ || !flush)
+    if (!layer.valid() || root.parent_ || root.display_)
         return;
 
     bounds_ = layer.bounds();
@@ -137,7 +137,7 @@ bool Display::refresh() noexcept {
         if (success)
             success = render_software(layer);
         if (success)
-            success = flush_(areas[i], buffer_, context_);
+            success = output_.flush(areas[i], buffer_);
         if (!success) {
             refreshing_ = false;
             invalidate();

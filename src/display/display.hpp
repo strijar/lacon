@@ -3,25 +3,21 @@
 #define LACON_DISPLAY_DISPLAY_HPP
 
 #include "draw/draw.hpp"
+#include "display_output.hpp"
 
 namespace lacon {
 
 class Object;
 
-// Synchronous direct-mode output. Buffer is the FULL framebuffer with its stride;
-// area is an absolute inclusive dirty rectangle. Read/copy pixels before returning.
-// false requests a retry. Do not retain references to area or modify the buffer.
-
-using FlushCallback = bool (*)(const Area &area, const DrawBuffer &buffer, void *context);
-
 class Display {
   public:
-    // Borrow an unattached root (parent()==nullptr), buffer and callback context.
+    // Borrow an unattached root (parent()==nullptr), buffer and typed output.
+    // Output must outlive Display; no ownership transfer.
     // Root remains caller-owned; deleting it detaches it and invalidates the screen.
     // Buffer storage/configuration must remain alive and unchanged until destruction.
-    // No allocation. Invalid buffer/root/callback => !valid(), no attachment.
+    // No allocation. Invalid buffer/root => !valid(), no attachment.
 
-    Display(Object &root, DrawBuffer &buffer, FlushCallback flush, void *context = nullptr) noexcept;
+    Display(Object &root, DrawBuffer &buffer, DisplayOutput &output) noexcept;
     ~Display() noexcept;
     Display(const Display &) = delete;
     Display &operator=(const Display &) = delete;
@@ -60,8 +56,7 @@ class Display {
     static constexpr unsigned dirty_capacity = 32;
     Object                   *root_ = nullptr;
     DrawBuffer               &buffer_;
-    FlushCallback             flush_;
-    void                     *context_;
+    DisplayOutput            &output_;
     Area                      bounds_;
     Area                      dirty_[dirty_capacity];
     unsigned                  dirty_count_ = 0;

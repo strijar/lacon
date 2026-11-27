@@ -4,20 +4,18 @@
 #include <cstdio>
 #include <new>
 
-struct Output {
+struct Output : lacon::DisplayOutput {
     unsigned    calls = 0;
     lacon::Area last;
     bool        fail = false;
+
+    bool flush(const lacon::Area &area, const lacon::DrawBuffer &buffer) noexcept override {
+        ++calls;
+        last = area;
+        std::printf("flush (%ld,%ld)..(%ld,%ld), stride=%zu\n", long(area.x1), long(area.y1), long(area.x2), long(area.y2), buffer.stride());
+        return !fail;
+    }
 };
-
-static bool flush(const lacon::Area &area, const lacon::DrawBuffer &buffer, void *context) {
-    auto &output = *static_cast<Output *>(context);
-
-    ++output.calls;
-    output.last = area;
-    std::printf("flush (%ld,%ld)..(%ld,%ld), stride=%zu\n", long(area.x1), long(area.y1), long(area.x2), long(area.y2), buffer.stride());
-    return !output.fail;
-}
 
 static uint32_t rgb(const lacon::DrawBuffer &buffer, unsigned x, unsigned y) {
     const uint8_t *p = buffer.pixel(x, y);
@@ -65,7 +63,7 @@ int main() {
     }
 
     // Caller owns root; it owns all children. Display only borrows the tree.
-    Display display(*root, buffer, flush, &output);
+    Display display(*root, buffer, output);
     Object *panel = new (std::nothrow) Object(root);
     Object *overlay = new (std::nothrow) Object(root);
     Marker *marker = new (std::nothrow) Marker(root);

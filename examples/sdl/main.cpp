@@ -1,0 +1,123 @@
+#include "drivers/sdl_window.hpp"
+#include "display/display.hpp"
+#include "core/object.hpp"
+
+#include <SDL.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+
+class Grid : public lacon::Object {
+  public:
+    explicit Grid(Object *parent) noexcept
+        : Object(parent) {
+    }
+
+  protected:
+    bool on_draw(lacon::Layer &layer) const noexcept override {
+        const lacon::Area  a = area();
+        const lacon::Color color = lacon::Color::hex(0x2d4057);
+
+        if (!Object::on_draw(layer))
+            return false;
+
+        for (int32_t x = a.x1; x <= a.x2; x += 32) {
+            if (!layer.line({
+                    {x,  a.y1    },
+                    { x, a.y2 + 1},
+                    color,
+                    1,
+                    draw_opacity()
+            }))
+                return false;
+        }
+
+        for (int32_t y = a.y1; y <= a.y2; y += 32) {
+            if (!layer.line({
+                    {a.x1,      y},
+                    { a.x2 + 1, y},
+                    color,
+                    1,
+                    draw_opacity()
+            }))
+                return false;
+        }
+
+        return true;
+    }
+};
+
+static bool background(lacon::Object &object, uint32_t color, int32_t opacity = 255) {
+    return object.set_local_style(lacon::StyleProperty::BgColor, lacon::Color::hex(color)) &&
+           object.set_local_style(lacon::StyleProperty::BgOpacity, opacity);
+}
+
+int main(int argc, char **argv) {
+    using namespace lacon;
+
+    unsigned frame_limit = 0; // Interactive by default; finite mode for headless runs.
+
+    if (argc != 1) {
+        char      *end = nullptr;
+        const long count = argc == 3 ? std::strtol(argv[2], &end, 10) : 0;
+
+        if (argc != 3 || std::strcmp(argv[1], "--frames") != 0 || !end || *end || count < 1 || count > 1000000) {
+            std::fprintf(stderr, "Usage: %s [--frames 1..1000000]\n", argv[0]);
+            return 1;
+        }
+        frame_limit = unsigned(count);
+    }
+
+    DrawBuffer buffer;
+    Object     root;
+
+    if (!buffer.allocate(640, 360, ColorFormat::XRGB8888, 640 * 4 + 16) ||
+        !root.set_size(640, 360) || !background(root, 0x101923))
+        return 1;
+
+    Grid   *grid = new (std::nothrow) Grid(&root);
+    Object *moving = new (std::nothrow) Object(&root);
+    Object *overlay = new (std::nothrow) Object(&root);
+
+    if (!grid || !moving || !overlay ||
+        !grid->set_position(32, 32) || !grid->set_size(576, 296) ||
+        !moving->set_position(48, 132) || !moving->set_size(112, 96) || !background(*moving, 0x14b8a6) ||
+        !overlay->set_position(296, 88) || !overlay->set_size(160, 184) || !background(*overlay, 0xf59e0b, 160))
+        return 1;
+
+    SdlWindow window("Lacon — software draw / SDL2 — Esc to close", 640, 360);
+
+    if (!window.valid()) {
+        std::fprintf(stderr, "SDL initialization: %s\n", SDL_GetError());
+        return 1;
+    }
+
+    Display  display(root, buffer, window);
+    unsigned frames = 0;
+    int32_t  x = 48;
+    int32_t  direction = 4;
+
+    if (!display.valid())
+        return 1;
+
+    while (window.poll()) {
+        if (!display.refresh() || !window.present()) {
+            std::fprintf(stderr, "Display/SDL output failed: %s\n", SDL_GetError());
+            return 1;
+        }
+        ++frames;
+        if (frame_limit && frames >= frame_limit)
+            break;
+
+        if (x >= 480 || x <= 48)
+            direction = x <= 48 ? 4 : -4;
+        x += direction;
+        if (!moving->set_position(x, 132))
+            return 1;
+        SDL_Delay(16); // Demo pacing, not a library timer/animation subsystem.
+    }
+
+    std::printf("sdl example: OK (%u frames)\n", frames);
+    return 0;
+}

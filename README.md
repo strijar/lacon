@@ -18,3 +18,17 @@
 Каталоги и файлы создаются только по мере необходимости. Сборка Lacon не должна зависеть от дерева LVGL. Правила работы — AGENTS.md, функциональный ориентир — REQUIREMENTS.md, порядок разработки — TODO.md, текущее состояние — STATUS.md.
 
 При заимствовании кода сохранять оригинальные лицензионные уведомления и происхождение. Лицензию нового кода определяет разработчик.
+
+## SDL-пример
+
+Опциональный драйвер окна и пример собираются с `-DLACON_BUILD_SDL_EXAMPLE=ON`.
+Требуются pkg-config и SDL2 development package версии 2.0.5+ (например, `libsdl2-dev` в Debian/Ubuntu). Ядро Lacon от SDL не зависит.
+
+```sh
+lacon_build_dir=$(mktemp -d /tmp/lacon-sdl-build.XXXXXX)
+cmake -S . -B "$lacon_build_dir" -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build "$lacon_build_dir"
+"$lacon_build_dir/sdl_example"
+```
+
+Окно 640×360 показывает сетку, движущийся прямоугольник и полупрозрачное перекрытие. Закрытие — Escape или крестик окна. Без оконной системы: `SDL_VIDEODRIVER=dummy "$lacon_build_dir/sdl_example" --frames 120`. Это конечный прогон вывода, а не визуальная проверка окна. Подсистема ввода и библиотечные таймеры ещё не реализованы.

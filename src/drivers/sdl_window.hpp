@@ -1,0 +1,56 @@
+// LVGL provenance and MIT notice: sdl_window.cpp.
+#ifndef LACON_DRIVERS_SDL_WINDOW_HPP
+#define LACON_DRIVERS_SDL_WINDOW_HPP
+
+#include "display/display_output.hpp"
+
+struct SDL_Window;
+struct SDL_Renderer;
+struct SDL_Texture;
+
+namespace lacon {
+
+// Optional SDL2 presentation backend, separate from the lacon core target.
+// One fixed-size window, main thread. Owns SDL window/renderer/texture and one
+// VIDEO subsystem reference. Resource allocation happens in the constructor;
+// check valid(), SDL_GetError() describes SDL failures. No buffer ownership.
+
+class SdlWindow : public DisplayOutput {
+  public:
+    SdlWindow(const char *title, uint32_t width, uint32_t height) noexcept;
+    ~SdlWindow() noexcept override;
+    SdlWindow(const SdlWindow &) = delete;
+    SdlWindow &operator=(const SdlWindow &) = delete;
+    SdlWindow(SdlWindow &&) = delete;
+    SdlWindow &operator=(SdlWindow &&) = delete;
+
+    bool valid() const noexcept {
+        return texture_ != nullptr;
+    }
+
+    // This window must outlive Display.
+    // XRGB8888/straight ARGB8888, matching dimensions. Upload only dirty area,
+    // using the FULL buffer pitch. First upload must cover the entire window.
+    // Does not present: call present() once AFTER a successful Display::refresh().
+
+    bool flush(const Area &area, const DrawBuffer &buffer) noexcept override;
+    bool present() noexcept; // Copies completed texture, without alpha blending.
+
+    // Drains SDL events. false on quit, close or Escape. Re-presenting the texture
+    // handles expose events. This initial driver does not route input to Objects.
+
+    bool poll() noexcept;
+
+  private:
+    SDL_Window   *window_ = nullptr;
+    SDL_Renderer *renderer_ = nullptr;
+    SDL_Texture  *texture_ = nullptr;
+    uint32_t      width_;
+    uint32_t      height_;
+    bool          video_initialized_ = false;
+    bool          uploaded_ = false;
+    bool          closed_ = false;
+};
+
+} // namespace lacon
+#endif // LACON_DRIVERS_SDL_WINDOW_HPP
