@@ -8,6 +8,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(lacon STATIC
     src/core/object.cpp
     src/core/event.cpp
+    src/core/area.cpp
+    src/core/color.cpp
+    src/core/math.cpp
 )
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(lacon PUBLIC -fno-exceptions -fno-rtti)
@@ -20,3 +23,7 @@ target_compile_options(object_tree PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(events examples/events/main.cpp)
 target_link_libraries(events PRIVATE lacon)
 target_compile_options(events PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(foundation examples/foundation/main.cpp)
+target_link_libraries(foundation PRIVATE lacon)
+target_compile_options(foundation PRIVATE -Wall -Wextra -Wpedantic)

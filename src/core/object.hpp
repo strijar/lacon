@@ -2,6 +2,7 @@
 #define LACON_CORE_OBJECT_HPP
 
 #include "event.hpp"
+#include "area.hpp"
 
 namespace lacon {
 
@@ -45,6 +46,25 @@ class Object {
     // Нет родителя или sibling имеет другого родителя — false без изменений.
     bool move_before(Object *sibling) noexcept;
 
+    // Pixel geometry, applied immediately, without styles/layout or notifications.
+    // New objects have size 0x0 and relative position (0, 0).
+    // False leaves the whole tree unchanged: invalid size/position or any
+    // descendant would exceed coord_min..coord_max. Zero sizes are allowed.
+    bool set_position(int32_t x, int32_t y) noexcept;
+    bool set_absolute_position(int32_t x, int32_t y) noexcept;
+    bool set_size(int32_t width, int32_t height) noexcept;
+
+    Point   position() const noexcept; // Relative to parent's top-left; absolute for root.
+    Point   absolute_position() const noexcept;
+    Size    size() const noexcept;
+    int32_t width() const noexcept;
+    int32_t height() const noexcept;
+    Area    area() const noexcept; // Absolute inclusive bounds, returned by value.
+
+    // Translation only, no clipping. Input points are in the plain pixel range.
+    Point local_to_absolute(Point point) const noexcept;
+    Point absolute_to_local(Point point) const noexcept;
+
     // Тройка (code, callback, context) уникальна. Добавление выделяет память;
     // false при отказе памяти, nullptr callback или дубликате, без изменения списка.
     // Добавление из callback видно следующему/вложенному проходу;
@@ -76,12 +96,16 @@ class Object {
     // Исключает из списка, сохраняя parent_ для последующей вставки.
     void unlink_from_siblings() noexcept;
 
+    bool can_move_by(int32_t dx, int32_t dy) const noexcept;
+    void move_by(int32_t dx, int32_t dy) noexcept;
+
     Object    *parent_;
     Object    *first_child_;
     Object    *last_child_;
     Object    *previous_sibling_;
     Object    *next_sibling_;
     EventList *event_list_;
+    Area       coords_;
 };
 
 } // namespace lacon

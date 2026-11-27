@@ -1,3 +1,17 @@
+/* Geometry adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
+ * src/core/lv_obj_pos.c (move_to, move_children_by, refr_size, get_x/y),
+ * src/core/lv_obj.c (initial empty coordinates). */
+/*
+ * MIT licence
+ * Copyright (c) 2025 LVGL Kft
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
 #include "object.hpp"
 
 namespace lacon {
@@ -9,6 +23,7 @@ Object::Object(Object *parent) noexcept
         return;
     }
 
+    coords_ = Area::from_position_size(parent_->absolute_position(), { 0, 0 });
     previous_sibling_ = parent_->last_child_;
     if (previous_sibling_) {
         previous_sibling_->next_sibling_ = this;
@@ -119,6 +134,127 @@ bool Object::move_before(Object *sibling) noexcept {
     }
 
     return true;
+}
+
+bool Object::set_position(int32_t x, int32_t y) noexcept {
+    if (x < coord_min || x > coord_max || y < coord_min || y > coord_max) {
+        return false;
+    }
+
+    if (parent_) {
+        // Each operand is in the LVGL plain coordinate range; sums fit int32_t.
+        x += parent_->coords_.x1;
+        y += parent_->coords_.y1;
+    }
+
+    return set_absolute_position(x, y);
+}
+
+bool Object::set_absolute_position(int32_t x, int32_t y) noexcept {
+    if (x < coord_min || x > coord_max || y < coord_min || y > coord_max) {
+        return false;
+    }
+
+    if (parent_) {
+        const int32_t relative_x = x - parent_->coords_.x1;
+        const int32_t relative_y = y - parent_->coords_.y1;
+
+        if (relative_x < coord_min || relative_x > coord_max ||
+            relative_y < coord_min || relative_y > coord_max) {
+            return false;
+        }
+    }
+
+    const int32_t dx = x - coords_.x1;
+    const int32_t dy = y - coords_.y1;
+
+    if (dx == 0 && dy == 0) {
+        return true;
+    }
+
+    if (!can_move_by(dx, dy)) {
+        return false;
+    }
+
+    move_by(dx, dy);
+    return true;
+}
+
+bool Object::can_move_by(int32_t dx, int32_t dy) const noexcept {
+    // Preflight prevents partial subtree changes on a coordinate-range error.
+    if (int64_t(coords_.x1) + dx < coord_min || int64_t(coords_.x1) + dx > coord_max ||
+        int64_t(coords_.y1) + dy < coord_min || int64_t(coords_.y1) + dy > coord_max ||
+        int64_t(coords_.x2) + dx > coord_max || int64_t(coords_.y2) + dy > coord_max) {
+        return false;
+    }
+
+    for (const Object *child = first_child_; child; child = child->next_sibling_) {
+        if (!child->can_move_by(dx, dy)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void Object::move_by(int32_t dx, int32_t dy) noexcept {
+    // lv_obj_move_to / lv_obj_move_children_by: translate absolute coordinates.
+    coords_.move(dx, dy);
+
+    for (Object *child = first_child_; child; child = child->next_sibling_) {
+        child->move_by(dx, dy);
+    }
+}
+
+bool Object::set_size(int32_t width, int32_t height) noexcept {
+    if (width < 0 || height < 0 || width > coord_max || height > coord_max) {
+        return false;
+    }
+
+    if (int64_t(coords_.x1) + width - 1 > coord_max ||
+        int64_t(coords_.y1) + height - 1 > coord_max) {
+        return false;
+    }
+
+    // lv_obj_refr_size, without style/layout/RTL/scroll and event dependencies.
+    coords_.set_size({ width, height });
+    return true;
+}
+
+Point Object::position() const noexcept {
+    if (parent_) {
+        return { coords_.x1 - parent_->coords_.x1, coords_.y1 - parent_->coords_.y1 };
+    }
+
+    return absolute_position();
+}
+
+Point Object::absolute_position() const noexcept {
+    return { coords_.x1, coords_.y1 };
+}
+
+Size Object::size() const noexcept {
+    return coords_.size();
+}
+
+int32_t Object::width() const noexcept {
+    return coords_.width();
+}
+
+int32_t Object::height() const noexcept {
+    return coords_.height();
+}
+
+Area Object::area() const noexcept {
+    return coords_;
+}
+
+Point Object::local_to_absolute(Point point) const noexcept {
+    return { point.x + coords_.x1, point.y + coords_.y1 };
+}
+
+Point Object::absolute_to_local(Point point) const noexcept {
+    return { point.x - coords_.x1, point.y - coords_.y1 };
 }
 
 } // namespace lacon
