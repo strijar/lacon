@@ -9,7 +9,7 @@
 ## Ядро и виджеты
 
 - Дерево объектов, родительское владение, геометрия, видимость, z-order, пользовательское наследование.
-- События с callback/context, безопасный жизненный цикл, таймеры, анимации, отложенные вызовы.
+- События с виртуальными EventHandler, адаптером noexcept-лямбд и Object::on_event, безопасный жизненный цикл, таймеры, анимации, отложенные вызовы.
 - Shared/local styles, состояния, части виджетов, наследуемые свойства, градиенты, прозрачность групп.
 - Flex/Grid, scrolling, focus groups, pointer, keypad, encoder.
 - Label, Button, Image, Dropdown, Slider, Switch, Spinbox, Textarea, Keyboard, Table. Bar и Buttonmatrix — зависимости существующей LVGL; необходимость отдельных классов Lacon определить при реализации.

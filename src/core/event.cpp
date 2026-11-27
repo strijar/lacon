@@ -76,18 +76,17 @@ void Event::mark_deleted(Object *target) noexcept {
 
 // Только хранилище обработчиков, не универсальный контейнер.
 struct Object::EventList {
-    struct Handler {
+    struct Registration {
         EventCode     code;
-        EventCallback callback;
-        void         *context;
+        EventHandler *receiver;
         bool          removed;
     };
 
-    Handler   **items = nullptr;
-    std::size_t size = 0;
-    std::size_t capacity = 0;
-    bool        traversing = false;
-    bool        needs_cleanup = false;
+    Registration **items = nullptr;
+    std::size_t    size = 0;
+    std::size_t    capacity = 0;
+    bool           traversing = false;
+    bool           needs_cleanup = false;
 
     ~EventList() noexcept {
         for (std::size_t i = 0; i < size; ++i) {
@@ -97,12 +96,12 @@ struct Object::EventList {
         delete[] items;
     }
 
-    Handler *find(EventCode code, EventCallback callback, void *context) noexcept {
+    Registration *find(EventCode code, EventHandler &receiver) noexcept {
         for (std::size_t i = 0; i < size; ++i) {
-            Handler *handler = items[i];
+            Registration *handler = items[i];
 
             if (!handler->removed && handler->code == code &&
-                handler->callback == callback && handler->context == context) {
+                handler->receiver == &receiver) {
                 return handler;
             }
         }
@@ -110,12 +109,12 @@ struct Object::EventList {
         return nullptr;
     }
 
-    bool add(EventCode code, EventCallback callback, void *context) noexcept {
-        if (find(code, callback, context)) {
+    bool add(EventCode code, EventHandler &receiver) noexcept {
+        if (find(code, receiver)) {
             return false;
         }
 
-        Handler *handler = new (std::nothrow) Handler { code, callback, context, false };
+        Registration *handler = new (std::nothrow) Registration { code, &receiver, false };
 
         if (!handler) {
             return false;
@@ -123,7 +122,7 @@ struct Object::EventList {
 
         if (size == capacity) {
             // Ограничить и арифметику размера, и длину массива для new[].
-            constexpr std::size_t max_capacity = PTRDIFF_MAX / sizeof(Handler *);
+            constexpr std::size_t max_capacity = PTRDIFF_MAX / sizeof(Registration *);
 
             if (capacity > max_capacity - 4) {
                 delete handler;
@@ -131,7 +130,7 @@ struct Object::EventList {
             }
 
             const std::size_t new_capacity = capacity + 4;
-            Handler         **new_items = new (std::nothrow) Handler *[new_capacity];
+            Registration    **new_items = new (std::nothrow) Registration *[new_capacity];
 
             if (!new_items) {
                 delete handler;
@@ -176,11 +175,7 @@ struct Object::EventList {
     }
 };
 
-bool Object::add_event_handler(EventCode code, EventCallback callback, void *context) noexcept {
-    if (!callback) {
-        return false;
-    }
-
+bool Object::add_event_handler(EventCode code, EventHandler &receiver) noexcept {
     EventList *list = event_list_;
 
     if (!list) {
@@ -190,7 +185,7 @@ bool Object::add_event_handler(EventCode code, EventCallback callback, void *con
         }
     }
 
-    if (!list->add(code, callback, context)) {
+    if (!list->add(code, receiver)) {
         if (!event_list_) {
             delete list;
         }
@@ -201,12 +196,12 @@ bool Object::add_event_handler(EventCode code, EventCallback callback, void *con
     return true;
 }
 
-bool Object::remove_event_handler(EventCode code, EventCallback callback, void *context) noexcept {
+bool Object::remove_event_handler(EventCode code, EventHandler &receiver) noexcept {
     if (!event_list_) {
         return false;
     }
 
-    EventList::Handler *handler = event_list_->find(code, callback, context);
+    EventList::Registration *handler = event_list_->find(code, receiver);
 
     if (!handler) {
         return false;
@@ -222,6 +217,7 @@ bool Object::remove_event_handler(EventCode code, EventCallback callback, void *
 void Object::release_event_handlers() noexcept {
     // Если список активен, внешний проход увидит deleted_ в своём Event
     // и освободит список. Вложенные проходы не владеют этим освобождением.
+
     if (event_list_ && !event_list_->traversing) {
         delete event_list_;
     }
@@ -238,6 +234,7 @@ bool Object::send_event(EventCode code, void *param) noexcept {
     }
 
     // Получать список только после on_event(): тот мог создать его или удалить this.
+
     EventList *list = event_list_;
 
     if (!list) {
@@ -250,18 +247,19 @@ bool Object::send_event(EventCode code, void *param) noexcept {
     list->traversing = true;
 
     for (std::size_t i = 0; i < size && !event.stopped(); ++i) {
-        // Не сохранять адрес буфера массива: callback может расширить его.
-        EventList::Handler *handler = list->items[i];
+        // Не сохранять адрес массива: handle() может расширить его.
+        EventList::Registration *handler = list->items[i];
 
         if (handler->removed || handler->code != code) {
             continue;
         }
 
-        handler->callback(event, handler->context);
+        handler->receiver->handle(event);
     }
 
     // После пользовательских вызовов this может уже не существовать.
     // Дальше используются только стековый Event и независимое состояние списка.
+
     if (!was_traversing) {
         if (event.deleted_) {
             delete list;

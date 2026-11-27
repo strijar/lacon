@@ -69,17 +69,17 @@ class Object {
     Point local_to_absolute(Point point) const noexcept;
     Point absolute_to_local(Point point) const noexcept;
 
-    // Тройка (code, callback, context) уникальна. Добавление выделяет память;
-    // false при отказе памяти, nullptr callback или дубликате, без изменения списка.
-    // Добавление из callback видно следующему/вложенному проходу;
+    // Пара (code, адрес handler) уникальна. Object заимствует handler (см. EventHandler).
+    // Добавление выделяет память; false при отказе памяти или дубликате, без изменения списка.
+    // Добавление из handle() видно следующему/вложенному проходу;
     // добавление из on_event() видно последующему проходу этого события.
-    bool add_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
+    bool add_event_handler(EventCode code, EventHandler &handler) noexcept;
 
     // false, если регистрации нет. Удаление (включая самоудаление) сразу
-    // исключает запись из будущих вызовов; активный callback продолжает работу.
-    bool remove_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
+    // исключает запись из будущих вызовов; активный handle() продолжает работу.
+    bool remove_event_handler(EventCode code, EventHandler &handler) noexcept;
 
-    // on_event(), затем callbacks в порядке регистрации. Сам обход не аллоцирует.
+    // on_event(), затем handle() в порядке регистрации. Сам обход не аллоцирует.
     // true: цель жива, даже если вызван stop(); false: цель уничтожена.
     // delete из обработчика допустим только для динамического объекта.
     // После удаления this/предка немедленно вернуться, не обращаясь к объекту;

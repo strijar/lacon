@@ -14,6 +14,7 @@ enum class EventCode : uint32_t {
 // Синхронное событие одного объекта, живущее на стеке send_event().
 // Все операции с объектами и событиями выполняются в одном потоке.
 // Ссылку на Event нельзя сохранять после возврата из обработчика.
+
 class Event {
   public:
     Event(const Event &) = delete;
@@ -23,19 +24,23 @@ class Event {
     Event &operator=(Event &&) = delete;
 
     // После уничтожения цели возвращает nullptr.
+
     Object   *target() const noexcept;
     EventCode code() const noexcept;
 
     // Не владеет param: вызывающий код обеспечивает его время жизни
     // до возврата send_event(). nullptr допустим.
+
     void *param() const noexcept;
 
     // Прекращает последующие вызовы только этого события.
     // Уже исполняющийся обработчик должен сам выполнить return.
+
     void stop() noexcept;
 
     // true при stop() или уничтожении цели. Проверять после вложенного
     // события/базового on_event() до обращения к полям своего объекта.
+
     bool stopped() const noexcept;
 
   private:
@@ -55,9 +60,24 @@ class Event {
     bool      deleted_;
 };
 
-// context принадлежит приложению и живёт до завершения всех его вызовов,
-// включая уже исполняющиеся при удалении регистрации. nullptr допустим.
-using EventCallback = void (*)(Event &event, void *context);
+// Object заимствует обработчик; состояние хранится в полях производного класса.
+// До уничтожения нужно снять все регистрации в ещё живых Object и завершить
+// все вызовы handle(), включая внешние вызовы при вложенной диспетчеризации.
+// Уничтожать выполняющийся обработчик нельзя, даже после снятия регистрации.
+// Деструктор не отписывается автоматически. Удаление Object не удаляет обработчик.
+
+class EventHandler {
+  public:
+    EventHandler() noexcept = default;
+    virtual ~EventHandler() noexcept = default;
+
+    EventHandler(const EventHandler &) = delete;
+    EventHandler &operator=(const EventHandler &) = delete;
+    EventHandler(EventHandler &&) = delete;
+    EventHandler &operator=(EventHandler &&) = delete;
+
+    virtual void handle(Event &event) noexcept = 0;
+};
 
 } // namespace lacon
 
