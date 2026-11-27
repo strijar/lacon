@@ -14,6 +14,8 @@ add_library(lacon STATIC
     src/core/style.cpp
     src/core/object_style.cpp
     src/draw/draw_buffer.cpp
+    src/draw/draw.cpp
+    src/draw/draw_sw.cpp
 )
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(lacon PUBLIC -fno-exceptions -fno-rtti)
@@ -38,3 +40,7 @@ target_compile_options(styles PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(draw_buffer examples/draw_buffer/main.cpp)
 target_link_libraries(draw_buffer PRIVATE lacon)
 target_compile_options(draw_buffer PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(draw examples/draw/main.cpp)
+target_link_libraries(draw PRIVATE lacon)
+target_compile_options(draw PRIVATE -Wall -Wextra -Wpedantic)
