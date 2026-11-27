@@ -13,6 +13,8 @@ add_library(lacon STATIC
     src/core/math.cpp
     src/core/style.cpp
     src/core/object_style.cpp
+    src/core/object_draw.cpp
+    src/display/display.cpp
     src/draw/draw_buffer.cpp
     src/draw/draw.cpp
     src/draw/draw_sw.cpp
@@ -44,3 +46,7 @@ target_compile_options(draw_buffer PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(draw examples/draw/main.cpp)
 target_link_libraries(draw PRIVATE lacon)
 target_compile_options(draw PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(display examples/display/main.cpp)
+target_link_libraries(display PRIVATE lacon)
+target_compile_options(display PRIVATE -Wall -Wextra -Wpedantic)

@@ -47,6 +47,7 @@ bool Object::set_state(State state) noexcept {
         return false;
 
     state_ = state;
+    invalidate();
     return true;
 }
 
@@ -77,6 +78,7 @@ bool Object::insert_style(const Style *style, StyleSelector selector, bool local
     delete[] styles_;
     styles_ = entries;
     ++style_count_;
+    invalidate();
 
     return true;
 }
@@ -98,6 +100,7 @@ bool Object::add_style(const Style &style, StyleSelector selector) noexcept {
                 styles_[j] = styles_[j - 1];
 
             styles_[pos] = entry;
+            invalidate();
             return true;
         }
     }
@@ -130,6 +133,8 @@ uint8_t Object::remove_style(const Style *style, StyleSelector selector) noexcep
         styles_ = nullptr;
     }
 
+    if (removed)
+        invalidate();
     return removed;
 }
 
@@ -155,7 +160,11 @@ bool Object::set_local_style_value(StyleProperty property, StyleValue value, Sty
 
     for (unsigned i = 0; i < style_count_; ++i) {
         if (styles_[i].local && equal_selector(styles_[i].selector, selector)) {
-            return const_cast<Style *>(styles_[i].style)->set_value(property, value);
+            if (!const_cast<Style *>(styles_[i].style)->set_value(property, value))
+                return false;
+
+            invalidate();
+            return true;
         }
     }
 
@@ -180,6 +189,7 @@ bool Object::remove_local_style(StyleProperty property, StyleSelector selector) 
             if (!style->remove(property))
                 return false;
 
+            invalidate();
             if (style->size() == 0)
                 remove_style(style, selector);
             return true;

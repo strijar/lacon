@@ -13,6 +13,7 @@
  */
 
 #include "object.hpp"
+#include "display/display.hpp"
 
 namespace lacon {
 
@@ -34,6 +35,10 @@ Object::Object(Object *parent) noexcept
 }
 
 Object::~Object() noexcept {
+    invalidate();
+    if (display_)
+        display_->detach_root();
+
     Event::mark_deleted(this);
     release_event_handlers();
 
@@ -119,6 +124,7 @@ bool Object::move_before(Object *sibling) noexcept {
         return true;
     }
 
+    invalidate();
     unlink_from_siblings();
 
     next_sibling_ = sibling;
@@ -178,7 +184,9 @@ bool Object::set_absolute_position(int32_t x, int32_t y) noexcept {
         return false;
     }
 
+    invalidate();
     move_by(dx, dy);
+    invalidate();
     return true;
 }
 
@@ -219,7 +227,9 @@ bool Object::set_size(int32_t width, int32_t height) noexcept {
     }
 
     // lv_obj_refr_size, without style/layout/RTL/scroll and event dependencies.
+    invalidate();
     coords_.set_size({ width, height });
+    invalidate();
     return true;
 }
 

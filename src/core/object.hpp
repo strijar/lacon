@@ -7,6 +7,9 @@
 
 namespace lacon {
 
+class Display;
+class Layer;
+
 class Object {
   public:
     // Родитель владеет детьми. Дети создаются только отдельным new
@@ -47,7 +50,7 @@ class Object {
     // Нет родителя или sibling имеет другого родителя — false без изменений.
     bool move_before(Object *sibling) noexcept;
 
-    // Pixel geometry, applied immediately, without styles/layout or notifications.
+    // Pixel geometry, applied immediately, without style/layout sizing; old/new areas are invalidated.
     // New objects have size 0x0 and relative position (0, 0).
     // False leaves the whole tree unchanged: invalid size/position or any
     // descendant would exceed coord_min..coord_max. Zero sizes are allowed.
@@ -117,14 +120,35 @@ class Object {
 
     bool set_state(State state) noexcept; // Rejects reserved bits/Any without changes.
 
-    // Style/state changes affect queries immediately. Geometry remains controlled
+    // Local style/attachment/state changes invalidate visible bounds automatically.
+    // Direct shared Style mutations require explicit invalidation of affected trees.
+    // Geometry remains controlled
     // by the pixel setters above until layout/style refresh is implemented.
+
+    // Invalidate visible bounds, clipped by ancestors; no allocation.
+    // Call after custom drawing data or directly shared Style changes.
+    void invalidate() const noexcept;
+    void set_hidden(bool hidden) noexcept;
+    bool hidden() const noexcept {
+        return hidden_;
+    }
+
+    Display *display() const noexcept; // Borrowed, found through the root.
 
   protected:
     // Производный класс явно вызывает базовый метод, если это необходимо.
     virtual void on_event(Event &event) noexcept;
 
+    // Main drawing before children. Default draws flat Main BgColor/BgOpacity.
+    // Only enqueue drawing within current clip; false propagates allocation failure.
+    // No tree/style/geometry mutation, events or deletion during draw/flush.
+    // Derived classes call Object::on_draw explicitly if they want its background.
+    virtual bool on_draw(Layer &layer) const noexcept;
+    uint8_t      draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
+
   private:
+    friend class Display;
+
     struct EventList;
     struct StyleEntry;
 
@@ -151,6 +175,8 @@ class Object {
     StyleEntry *styles_ = nullptr;
     uint8_t     style_count_ = 0;
     State       state_ = State::Default;
+    Display    *display_ = nullptr; // Set only on the attached root.
+    bool        hidden_ = false;
 };
 
 } // namespace lacon
