@@ -12,10 +12,10 @@ enum class LabelLongMode {
     Clip
 };
 
-// Owns a UTF-8 text copy. Uses explicit pixel geometry and inherited Main styles.
+// Owns a UTF-8 text copy. Uses pixel/style dimensions and inherited Main styles.
 // Font resources referenced by TextFont must outlive the Label and queued tasks.
 // Nonnegative padding/letter spacing/line spacing in this first block.
-// No automatic sizing, scrolling, selection, shaping, Bidi or text decorations.
+// size_content uses intrinsic text size; no scrolling, selection, shaping, Bidi or text decorations.
 class Label : public Object {
   public:
     explicit Label(Object *parent = nullptr) noexcept;
@@ -39,6 +39,9 @@ class Label : public Object {
     bool text_size(Size &result) const noexcept;
 
     bool on_draw(Layer &layer) const noexcept override;
+
+  protected:
+    bool measure_content(int32_t available_width, Size &result) const noexcept override;
 
   private:
     bool          descriptor(TextDescriptor &descriptor) const noexcept;

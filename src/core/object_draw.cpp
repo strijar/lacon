@@ -28,6 +28,7 @@ Display *Object::display() const noexcept {
 }
 
 void Object::invalidate() const noexcept {
+    const_cast<Object *>(this)->mark_layout_dirty();
     Area          clipped = coords_;
     const Object *object = this;
 

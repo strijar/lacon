@@ -32,9 +32,7 @@ class Display {
         return bounds_;
     }
 
-    bool pending() const noexcept {
-        return dirty_count_ != 0;
-    }
+    bool pending() const noexcept; // Dirty pixels or pending layout.
 
     void invalidate() noexcept;                 // Full screen, also after shared Style mutation.
     bool invalidate(const Area &area) noexcept; // Clipped to screen; false if empty/outside.

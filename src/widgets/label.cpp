@@ -100,6 +100,7 @@ bool Label::content_area(Area &content) const noexcept {
         return false;
 
     const Area    a = area();
+
     const int64_t x1 = int64_t(a.x1) + left, y1 = int64_t(a.y1) + top;
     const int64_t x2 = int64_t(a.x2) - right, y2 = int64_t(a.y2) - bottom;
 
@@ -114,7 +115,9 @@ bool Label::content_area(Area &content) const noexcept {
 
 bool Label::text_size(Size &result) const noexcept {
     TextDescriptor d;
+
     Area           content;
+
     Size           size;
 
     if (!descriptor(d) || !content_area(content))
@@ -134,6 +137,15 @@ bool Label::text_size(Size &result) const noexcept {
     return true;
 }
 
+// LVGL LV_EVENT_GET_SELF_SIZE: intrinsic text size; layout adds the padding.
+bool Label::measure_content(int32_t available_width, Size &result) const noexcept {
+    TextDescriptor d;
+
+    if (!descriptor(d))
+        return false;
+    return measure_text(d, available_width, result);
+}
+
 bool Label::on_draw(Layer &layer) const noexcept {
     if (!Object::on_draw(layer))
         return false;
@@ -142,6 +154,7 @@ bool Label::on_draw(Layer &layer) const noexcept {
         return true;
 
     TextDescriptor d;
+
     Area           content;
 
     if (!content_area(content))

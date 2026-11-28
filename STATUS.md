@@ -420,3 +420,72 @@ native delete из виртуального метода, очистку registr
 Блок MemoryError/shared Style/виртуальных overrides принят разработчиком для
 фиксации. При фиксации исходники не менялись; повторная сборка не выполнялась.
 Пользовательский build/ и LVGL не включаются в коммит; push не выполняется.
+
+
+## Layout + Flex
+
+Python завершён и принят, коммит 2ce30ca. Согласованный следующий порядок внесён
+в TODO.md: Layout + Flex → Grid → scrolling → скругления/границы → Slider → Switch.
+В этой сессии реализован только Layout + Flex, без коммита, для ручного ревью.
+
+Источники: LVGL e69930b22c79def511f5985b3028d56d0b7dcf79,
+src/layouts/flex/lv_flex.c, src/core/lv_obj_pos.c, свойства lv_style.h и GET_SELF_SIZE
+в Label/Image. Сохранены child-first повторные проходы, tracks, reverse, placement,
+grow с повторным min/max clamp, inclusive coordinates и специальное кодирование
+размеров. Массив детей заменён обходом соседей, grow descriptors — одним nothrow
+массивом на track; margins резервируются перед распределением доступного grow.
+
+Добавлены src/core/object_layout.cpp, src/layouts/flex.cpp и примеры
+examples/layout/main.cpp, examples/python/layout.py. Обновлены Object/Area/Style,
+Label/Image (intrinsic measurement), Display/PointerInput (пересчёт перед рисованием
+и hit test), CMake и Python-экспорт. Существующие пиксельные сеттеры сохраняют
+немедленное применение и базовую геометрию; явные свойства размеров/позиции и Flex
+переопределяют её при update_layout. Новые set_width/set_height задают локальный
+стиль с pixels/percent/content. position отсчитывается от content origin родителя.
+
+Dirty-флаг хранится на корне, проверяется всё дерево; после shared Style mutation
+нужен invalidate затронутого дерева/Display. No-op геометрия не вызывает новый
+проход. Ограничение 64 прохода защищает от незавершающихся зависимостей. Ошибка
+аллокации/геометрии оставляет валидный, возможно частично пересчитанный результат
+и dirty-флаг для retry. Процентно-зависимые дети не увеличивают content parent.
+Grid, scrolling, RTL, transforms/translate, свободный Align и layout events не
+реализовывались. measure_content не экспортирован как Python override; запрет
+удаления/мутаций из него документирован. README обновлён; применён
+semantic-c-cpp-spacing.
+
+Итоговая сборка Python+SDL успешна. Исправлено предупреждение SWIG о Layout::None
+явным rename, после чего пересобран только затронутый модуль без предупреждений.
+Все 13 C++ и пять Python-примеров прошли, SDL-примеры — по 120 кадров с dummy.
+Целевые проверки без нового framework подтвердили column/reverse/alignment,
+content/percent/Image sizing, состояния, resize Python-окна, ignore/hide/delete,
+границы координат и восстановление после неверного стиля, отказ выделения grow
+массива и успешный retry. Интерактивное окно вручную здесь не проверялось.
+
+Пользовательский build/ и LVGL не изменялись. Новый блок не закоммичен; следующие
+пункты не реализовывались. Push не выполнялся.
+
+
+## Визуальные примеры Layout через SDL
+
+По уточнению разработчика оба примера Layout теперь имеют одинаковую SDL-сцену
+800×520: фиксированный размер/grow/min-max, процентная ширина, wrap и content height.
+Resize меняет ширину панели, Reverse — порядок элементов, Hide/show Two — видимость.
+По умолчанию окно остаётся открытым до закрытия/Escape, --frames ограничивает прогон.
+C++ цель layout теперь входит в LACON_BUILD_SDL_EXAMPLE; путь к шрифту обязателен.
+
+Добавлены examples/common/sdl_app.hpp/.cpp (простые parse/run функции и CMake-цель
+lacon_example_sdl) и examples/python/sdl_app.py. Общий код создаёт буфер, окно,
+Display, pointer input и EventLoop; сцена/callbacks находятся в примерах. Ядро
+для этой доработки не менялось. AGENTS.md теперь требует визуальные SDL-примеры
+для следующих блоков; обновлены README/TODO. C++ оформлен semantic-c-cpp-spacing.
+
+Итоговая сборка успешна без предупреждений. Оба примера завершили по 120 кадров
+с SDL dummy. Целевая проверка SDL_PushEvent подтвердила все три действия и обратный
+resize. Просмотрены сохранённые кадры широкой и узкой панели: текст читаем,
+grow и перенос строк видны, содержимое помещается в окно. Проверочный код/кадры
+остались вне репозитория; нового framework нет. Интерактивное окно на рабочем
+столе здесь не запускалось. build/ и LVGL не затронуты.
+
+Разработчик принял Layout + Flex и визуальные SDL-примеры и поручил зафиксировать
+завершённый блок в Git. TODO обновлён. При фиксации исходники не менялись,
+повторная сборка не выполнялась. Следующие блоки не начинались; push не выполнялся.

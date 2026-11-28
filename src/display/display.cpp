@@ -40,7 +40,13 @@ void Display::detach_root() noexcept {
     invalidate();
 }
 
+bool Display::pending() const noexcept {
+    return dirty_count_ != 0 || (root_ && root_->layout_dirty_);
+}
+
 void Display::invalidate() noexcept {
+    if (root_)
+        root_->mark_layout_dirty();
     if (!valid())
         return;
 
@@ -92,6 +98,9 @@ bool Display::draw_tree(const Object &object, Layer &layer, const Area &clip) no
 
 bool Display::refresh() noexcept {
     if (!valid() || refreshing_)
+        return false;
+
+    if (root_ && !root_->update_layout())
         return false;
 
     if (!dirty_count_)

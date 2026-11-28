@@ -26,6 +26,12 @@ static uint32_t property_group(StyleProperty property) noexcept {
 
 StyleValueType style_property_type(StyleProperty property) noexcept {
     switch (property) {
+        case StyleProperty::Layout:
+        case StyleProperty::FlexFlow:
+        case StyleProperty::FlexMainPlace:
+        case StyleProperty::FlexCrossPlace:
+        case StyleProperty::FlexTrackPlace:
+        case StyleProperty::FlexGrow:
         case StyleProperty::Width:
         case StyleProperty::Height:
         case StyleProperty::TransformWidth:
@@ -129,6 +135,11 @@ StyleValueType style_property_type(StyleProperty property) noexcept {
 StylePropertyFlag style_property_flags(StyleProperty property) noexcept {
     using Flag = StylePropertyFlag;
     switch (property) {
+        case StyleProperty::Layout:
+        case StyleProperty::FlexFlow:
+        case StyleProperty::FlexMainPlace:
+        case StyleProperty::FlexCrossPlace:
+        case StyleProperty::FlexTrackPlace:
         case StyleProperty::Width:
         case StyleProperty::Height:
         case StyleProperty::MinWidth:
@@ -147,6 +158,7 @@ StylePropertyFlag style_property_flags(StyleProperty property) noexcept {
 
         case StyleProperty::TranslateX:
         case StyleProperty::TranslateY:
+        case StyleProperty::FlexGrow:
             return Flag::LayoutUpdate | Flag::ParentLayoutUpdate;
 
         case StyleProperty::PadTop:

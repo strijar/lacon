@@ -8,7 +8,7 @@
 namespace lacon {
 
 // Native-size image centered in explicit Object geometry, clipped to its bounds.
-// Nonclickable by default. No autosizing, transforms, tiling, recolor or decoding.
+// Nonclickable by default. size_content uses source dimensions. No transforms, tiling or recolor.
 
 class Image : public Object {
   public:
@@ -25,6 +25,9 @@ class Image : public Object {
     }
 
     bool on_draw(Layer &layer) const noexcept override;
+
+  protected:
+    bool measure_content(int32_t available_width, Size &result) const noexcept override;
 
   private:
     const DrawBuffer *source_ = nullptr;

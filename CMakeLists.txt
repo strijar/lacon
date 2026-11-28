@@ -10,6 +10,8 @@ find_package(PNG 1.6 REQUIRED)
 
 add_library(lacon STATIC
     src/core/object.cpp
+    src/core/object_layout.cpp
+    src/layouts/flex.cpp
     src/core/event.cpp
     src/core/area.cpp
     src/core/color.cpp
@@ -67,7 +69,7 @@ add_executable(display examples/display/main.cpp)
 target_link_libraries(display PRIVATE lacon)
 target_compile_options(display PRIVATE -Wall -Wextra -Wpedantic)
 
-option(LACON_BUILD_SDL_EXAMPLE "Build the SDL2 window driver and example" OFF)
+option(LACON_BUILD_SDL_EXAMPLE "Build the SDL2 window driver and visual examples" OFF)
 if(LACON_BUILD_SDL_EXAMPLE)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2>=2.0.5)
@@ -82,6 +84,15 @@ if(LACON_BUILD_SDL_EXAMPLE)
     add_executable(sdl_example examples/sdl/main.cpp)
     target_link_libraries(sdl_example PRIVATE lacon_sdl)
     target_compile_options(sdl_example PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_library(lacon_example_sdl STATIC examples/common/sdl_app.cpp)
+    target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
+    target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
+    target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(layout examples/layout/main.cpp)
+    target_link_libraries(layout PRIVATE lacon_example_sdl)
+    target_compile_options(layout PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(button examples/button/main.cpp)
     target_link_libraries(button PRIVATE lacon_sdl)

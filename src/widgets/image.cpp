@@ -33,6 +33,18 @@ bool Image::set_source(const DrawBuffer *source) noexcept {
     return true;
 }
 
+// LVGL image self-size is the source's native dimensions, before padding.
+bool Image::measure_content(int32_t, Size &result) const noexcept {
+    if (!source_) {
+        result = {};
+        return true;
+    }
+    if (source_->width() > uint32_t(coord_max) || source_->height() > uint32_t(coord_max))
+        return false;
+    result = { int32_t(source_->width()), int32_t(source_->height()) };
+    return true;
+}
+
 bool Image::on_draw(Layer &layer) const noexcept {
     if (!Object::on_draw(layer))
         return false;
@@ -41,6 +53,7 @@ bool Image::on_draw(Layer &layer) const noexcept {
         return true;
 
     const Area    bounds = area();
+
     const int64_t x = int64_t(bounds.x1) + int64_t(width() / 2) - source_->width() / 2;
     const int64_t y = int64_t(bounds.y1) + int64_t(height() / 2) - source_->height() / 2;
 

@@ -117,7 +117,7 @@ def _tree_result(original):
 _draw_queries = frozenset((
     'parent', 'first_child', 'last_child', 'next_sibling', 'previous_sibling',
     'position', 'absolute_position', 'local_to_absolute', 'absolute_to_local',
-    'size', 'width', 'height', 'area',
+    'size', 'width', 'height', 'area', 'content_width', 'content_height', 'ignore_layout',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
     'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
     'bounds', 'clip', 'fill', 'line', 'has_tasks'))

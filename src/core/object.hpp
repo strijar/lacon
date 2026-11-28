@@ -72,7 +72,8 @@ class Object {
 
     bool move_before(Object *sibling) noexcept;
 
-    // Pixel geometry, applied immediately, without style/layout sizing; old/new areas are invalidated.
+    // Pixel baseline geometry, applied immediately; style X/Y/Width/Height and
+    // Flex may override it at update_layout(). Old/new areas are invalidated.
     // New objects have size 0x0 and relative position (0, 0).
     // False leaves the whole tree unchanged: invalid size/position or any
     // descendant would exceed coord_min..coord_max. Zero sizes are allowed.
@@ -81,7 +82,7 @@ class Object {
     bool set_absolute_position(int32_t x, int32_t y) noexcept;
     bool set_size(int32_t width, int32_t height) noexcept;
 
-    Point   position() const noexcept; // Relative to parent's top-left; absolute for root.
+    Point   position() const noexcept; // Relative to parent's content origin; absolute for root.
     Point   absolute_position() const noexcept;
     Size    size() const noexcept;
     int32_t width() const noexcept;
@@ -92,6 +93,33 @@ class Object {
 
     Point local_to_absolute(Point point) const noexcept;
     Point absolute_to_local(Point point) const noexcept;
+
+    // Style dimensions accept pixels, percent(n), size_content. Deferred until
+    // update_layout/Display refresh/input. Root percentages have no reference
+    // and cause update_layout to fail. Limits use the same dimension encoding.
+
+    bool set_width(int32_t value) noexcept;
+    bool set_height(int32_t value) noexcept;
+    bool set_layout(Layout layout) noexcept;
+    bool set_flex_flow(FlexFlow flow) noexcept; // Also enables Flex.
+    bool set_flex_grow(uint8_t grow) noexcept;
+
+    // Configure FlexMainPlace/CrossPlace/TrackPlace via set_local_style/Style.
+    // Cross alignment accepts Start/End/Center only.
+
+    int32_t content_width() const noexcept;
+    int32_t content_height() const noexcept;
+    void    mark_layout_dirty() noexcept;
+
+    // Resolve the whole root, children first as in LVGL. False on allocation,
+    // invalid geometry/style or nonconvergence (64 passes); tree remains valid,
+    // may contain partially updated geometry, remains dirty for retry. No events.
+
+    bool update_layout() noexcept;
+    void set_ignore_layout(bool ignore) noexcept;
+    bool ignore_layout() const noexcept {
+        return ignore_layout_;
+    }
 
     // Unique (code, callback, context). Null callback/duplicate/allocation failure => false.
     // Context is borrowed. Independent receivers must unsubscribe before destruction.
@@ -166,8 +194,7 @@ class Object {
 
     // Local style/attachment/state changes invalidate visible bounds automatically.
     // Direct shared Style mutations require explicit invalidation of affected trees.
-    // Geometry remains controlled
-    // by the pixel setters above until layout/style refresh is implemented.
+    // invalidate() also requests layout, including changes to shared styles.
 
     // Invalidate visible bounds, clipped by ancestors; no allocation.
     // Call after custom drawing data or directly shared Style changes.
@@ -206,7 +233,11 @@ class Object {
     virtual bool on_draw(Layer &layer) const noexcept;
 
   protected:
-    uint8_t draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
+    // Intrinsic content only, without padding. No tree mutation, events or
+    // deletion; not a Python override point. Width constrains wrapped text.
+
+    virtual bool measure_content(int32_t available_width, Size &result) const noexcept;
+    uint8_t      draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
 
   private:
     template <auto Method, class T>
@@ -233,6 +264,23 @@ class Object {
 
     bool can_move_by(int32_t dx, int32_t dy) const noexcept;
     void move_by(int32_t dx, int32_t dy) noexcept;
+
+    bool    apply_position(int32_t x, int32_t y) noexcept;
+    bool    apply_size(int32_t width, int32_t height) noexcept;
+    bool    layout_pass(bool &changed) noexcept;
+    bool    layout_flex(bool &changed) noexcept;
+    bool    layout_length(int32_t value, bool horizontal, int32_t &result) const noexcept;
+    bool    layout_content(bool horizontal, int32_t &result) const noexcept;
+    int32_t dimension_spec(bool horizontal) const noexcept;
+    bool    flex_managed(bool horizontal) const noexcept;
+    struct FlexTrack;
+    Point requested_position_;
+    Size  requested_size_;
+    bool  layout_dirty_ = true;
+    bool  layout_running_ = false;
+    bool  ignore_layout_ = false;
+    bool  width_percent_ = false;
+    bool  height_percent_ = false;
 
     ObjectDestructionObserver *destruction_observer_ = nullptr;
     Object                    *parent_;

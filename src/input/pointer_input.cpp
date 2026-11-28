@@ -93,6 +93,9 @@ Object *PointerInput::hit() const noexcept {
     if (!display_->root_ || !display_->bounds().contains(point_))
         return nullptr;
 
+    if (!display_->root_->update_layout())
+        return nullptr;
+
     return search(*display_->root_, point_);
 }
 
@@ -188,6 +191,9 @@ void PointerInput::release() noexcept {
 bool PointerInput::update(Point point, bool pressed) noexcept {
     if (!valid() || processing_ || point.x < coord_min || point.x > coord_max ||
         point.y < coord_min || point.y > coord_max)
+        return false;
+
+    if (display_->root_ && !display_->root_->update_layout())
         return false;
 
     const bool was_down = down_;

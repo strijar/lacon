@@ -19,6 +19,7 @@
 namespace lacon {
 
 // Numeric masks and property IDs retain LVGL 9.5 ordering and grouping.
+
 enum class State : uint16_t {
     Default = 0,
     Alt = 1 << 0,
@@ -146,6 +147,7 @@ enum class StyleProperty : uint8_t {
     BaseDirection = 129,
     Recolor = 130,
     RecolorOpacity = 131,
+    Layout = 132,
     TransformScaleX = 152,
     TransformScaleY = 153,
     TransformPivotX = 154,
@@ -153,7 +155,33 @@ enum class StyleProperty : uint8_t {
     TransformRotation = 156,
     TransformSkewX = 157,
     TransformSkewY = 158,
+    FlexFlow = 160,
+    FlexMainPlace = 161,
+    FlexCrossPlace = 162,
+    FlexTrackPlace = 163,
+    FlexGrow = 164,
 };
+
+// LVGL layout/flex values; only Flex is included in this block.
+
+enum class Layout : uint8_t { None,
+                              Flex };
+enum class FlexFlow : uint8_t {
+    Row = 0,
+    Column = 1,
+    RowWrap = 4,
+    ColumnWrap = 5,
+    RowReverse = 8,
+    ColumnReverse = 9,
+    RowWrapReverse = 12,
+    ColumnWrapReverse = 13
+};
+enum class FlexAlign : uint8_t { Start,
+                                 End,
+                                 Center,
+                                 SpaceEvenly,
+                                 SpaceAround,
+                                 SpaceBetween };
 
 enum class StyleValueType : uint8_t {
     Invalid,
@@ -164,6 +192,7 @@ enum class StyleValueType : uint8_t {
 
 // The property determines the active member (style_property_type).
 // Pointer values are borrowed; resources must outlive every use of the style.
+
 union StyleValue {
     int32_t     number;
     Color       color;
@@ -187,6 +216,7 @@ union StyleValue {
 };
 
 // LVGL metadata, retained for consumers of property changes; no refresh engine here.
+
 enum class StylePropertyFlag : uint8_t {
     None = 0,
     Inheritable = 1,
@@ -205,9 +235,11 @@ StyleValueType    style_property_type(StyleProperty property) noexcept;
 StylePropertyFlag style_property_flags(StyleProperty property) noexcept;
 
 // Invalid property returns number 0. TextFont borrows const Font*; nullptr default means no font selected.
+
 StyleValue style_default_value(StyleProperty property) noexcept;
 
 // Values for the corresponding numeric properties; combine masks with integer OR.
+
 enum class BorderSide : uint8_t {
     None = 0,
     Bottom = 1,
@@ -259,6 +291,7 @@ class Object;
 // One compact allocation: values followed by byte-sized property IDs.
 // Shared Style must outlive attached Objects; it cannot be copied or moved.
 // Mutation is immediately visible to subsequent property queries. Single thread.
+
 class Style {
   public:
     Style() noexcept = default;
@@ -273,6 +306,7 @@ class Style {
     // The caller supplies valid numeric ranges and matching pointer resources.
     // Wrong property/type or allocation failure: false, previous values unchanged.
     // Adding/removing properties allocates. Updating an existing one does not.
+
     bool set(StyleProperty property, int32_t value) noexcept;
     bool set(StyleProperty property, Color value) noexcept;
     bool set(StyleProperty property, const void *value) noexcept;
@@ -280,7 +314,8 @@ class Style {
     void reset() noexcept;
 
     // No default/inheritance here; false leaves value unchanged.
-    bool    get(StyleProperty property, StyleValue &value) const noexcept;
+
+    bool get(StyleProperty property, StyleValue &value) const noexcept;
 
     uint8_t size() const noexcept {
         return count_;

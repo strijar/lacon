@@ -76,10 +76,10 @@ CMake находит системную библиотеку через `find_pa
 
 Label копирует текст через `set_text()`, поддерживает UTF-8, Wrap/Clip, Left/Center/Right
 (Auto = Left), цвет, прозрачность, неотрицательные межбуквенные/межстрочные интервалы
-и padding. Геометрия задаётся явно; `text_size()` измеряет текст с padding, но не
+и padding. Геометрия задаётся пикселями либо через Layout; `text_size()` измеряет текст с padding, но не
 меняет размеры. Размер шрифта — 1..4096 пикселей. Используются scalable Unicode
 шрифты, face 0, grayscale A8 и кернинг; неподдержанный символ рисуется как `.notdef`.
-Нет shaping/BiDi, цветных emoji, fallback, декораций, анимации, автоматических размеров
+Нет shaping/BiDi, цветных emoji, fallback, декораций, анимации
 и кэша глифов. Растеризацию выполняет FreeType, размещение и смешивание — логика LVGL.
 
 Пример без оконной системы принимает путь к установленному TTF/OTF, необязательный
@@ -203,7 +203,7 @@ reset/reshape/allocate/attach при активной привязке запр�
 пикселей между refresh нужно вызвать `invalidate()` у каждого использующего их
 Image. Ошибка установки источника сохраняет прежнюю привязку.
 
-Геометрия задаётся явно: изображение рисуется в натуральном размере по центру
+Геометрия задаётся пикселями либо через Layout: изображение рисуется в натуральном размере по центру
 объекта с округлением LVGL и обрезается границами объекта/предков. Image по умолчанию
 не перехватывает pointer input. Учитываются Main ImageOpacity и общая Opacity;
 ImageRecolor пока не применяется. Масштабирование, поворот, tiling, PNG и файловые
@@ -409,3 +409,89 @@ PYTHONPATH=build-python/python python3 examples/python/overrides.py
 При сборке с SDL он также открывает небольшое окно на один кадр; для запуска без
 окна можно задать `SDL_VIDEODRIVER=dummy`. Служебные `_directors`, `_styles`,
 `_event_view`, `_callback_scope` и SWIG `__disown__` не являются прикладным API.
+
+
+## Layout и Flex
+
+Адаптированы LVGL `src/layouts/flex/lv_flex.c`, `src/core/lv_obj_pos.c` и
+intrinsic sizing Label/Image. Сохранены разбиение на tracks, порядок reverse,
+распределение grow с повторным ограничением min/max, округление и placement.
+Вместо индексов массива используются соседние Object; grow descriptors выделяются
+одним проверяемым массивом на track. Grid, scrolling, RTL, transforms/translate,
+Align для свободных объектов и события изменения геометрии в блок не входят.
+
+`set_flex_flow(FlexFlow::Row/Column/RowWrap/ColumnWrap/...Reverse)` включает Flex;
+`set_layout(Layout::None)` выключает его. `set_flex_grow(1..255)` задаёт вес ребёнка,
+0 — фиксированный размер. `FlexMainPlace`, `FlexCrossPlace`, `FlexTrackPlace`
+задаются через Style/set_local_style значениями `FlexAlign`: Start/End/Center,
+SpaceEvenly/SpaceAround/SpaceBetween. Для cross допустимы только первые три.
+Свойства Flex разделяются и выбираются по состояниям обычным механизмом Style.
+
+PadLeft/Right/Top/Bottom формируют content box; PadColumn — горизонтальный,
+PadRow — вертикальный промежуток. Поддержаны неотрицательные margins. Скрытые
+объекты и `ignore_layout()` исключены из Flex; ignore оставляет свободное
+позиционирование. Объекты внутри Flex сохраняют порядок дерева; reverse меняет
+только порядок размещения. `position()` и set_position отсчитываются от content
+origin родителя, absolute_position/local_to_absolute сохраняют абсолютную семантику.
+
+Существующие `set_size`/`set_position` сохраняют немедленную пиксельную геометрию
+и её базовое значение. При layout явно заданные Style Width/Height/X/Y имеют
+приоритет над этим базовым значением; Flex управляет позицией и grown-размером.
+`set_width`/`set_height` записывают локальный стиль и принимают пиксели,
+`percent(n)` или `size_content`. Чтобы вернуться к пиксельному базовому размеру,
+снимите соответствующее свойство стиля. MinWidth/MaxWidth/MinHeight/MaxHeight
+применяются при расчёте размеров и grow.
+
+Проценты используют content size родителя и вычитают margins. У корня нет
+процентного reference: такой размер даёт false из update_layout. size_content
+учитывает intrinsic размер (Label с Font, Image с источником), детей и padding.
+Процентно-зависимые размеры детей исключаются из расчёта content родителя, как
+в LVGL; wrap отключён вдоль content main axis, кроме оси, управляемой grow.
+Обычный Object имеет нулевой intrinsic размер. Для content-sized Label нужен Font.
+
+`update_layout()` обрабатывает целое дерево от корня, children first, повторяя
+проход до стабилизации. Геттеры читают текущую геометрию; для немедленного результата
+вызовите update_layout. Display::refresh и PointerInput делают это автоматически;
+Display::pending учитывает и layout. Изменение дерева, геометрии, текста, источника,
+видимости, состояний или локальных/прикреплённых стилей запрашивает пересчёт.
+После непосредственного изменения shared Style вызовите Object::invalidate или
+Display::invalidate у затронутых деревьев. Ради компактности dirty-флаг относится
+к корню и проход проверяет всё дерево; отдельного scheduler/registry нет.
+
+Ошибка аллокации, неверное значение свойства, выход координат за диапазон или
+отсутствие стабилизации за 64 прохода возвращает false. Уже обновлённая геометрия
+остаётся валидной; дерево сохраняет dirty-флаг для повторной попытки. Пиксельные
+сеттеры сохраняют прежнюю проверку до изменения дерева. Не менять дерево и не
+вызывать события/удаление из C++ measure_content; этот hook не экспортирован
+для Python overrides. Сборка с Python автоматически экспортирует обычный Layout API.
+
+```sh
+"$lacon_build_dir/layout" /path/to/font.ttf
+PYTHONPATH=build-python/python python3 examples/python/layout.py /path/to/font.ttf
+# Для ограниченного прогона без окна:
+SDL_VIDEODRIVER=dummy PYTHONPATH=build-python/python \
+    python3 examples/python/layout.py /path/to/font.ttf --frames 120
+```
+
+Оба примера — визуальные SDL-приложения с одинаковой сценой 800×520. Для C++
+цель layout создаётся при `LACON_BUILD_SDL_EXAMPLE=ON`; путь к Font обязателен.
+Видны фиксированный размер, grow 1 с min/max, grow 2, проценты, wrap и content height.
+Кнопки Resize, Reverse и Hide/show Two меняют ширину панели, порядок и видимость
+элемента. Окно остаётся открытым до закрытия/Escape; `--frames 120` ограничивает
+прогон. Размер SDL-окна фиксирован, Resize меняет ширину панели внутри него.
+
+Общий запуск вынесен в `examples/common/sdl_app.hpp/.cpp` (CMake-цель
+`lacon_example_sdl`) и `examples/python/sdl_app.py`. В этих файлах только разбор
+аргументов и создание DrawBuffer/Display/SDL output/input/event loop с правильным
+порядком уничтожения. Сцена и прикладные callbacks остаются в каждом примере;
+чтение SDL-событий выполняет существующий библиотечный SdlEventLoop. Следующие
+примеры также должны иметь визуальный SDL-режим — правило закреплено в AGENTS.md.
+
+```sh
+cmake -S . -B build-sdl -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build build-sdl --target layout
+./build-sdl/layout /path/to/font.ttf
+SDL_VIDEODRIVER=dummy ./build-sdl/layout /path/to/font.ttf --frames 120
+```
+
+Следующие блоки перечислены в TODO.md.

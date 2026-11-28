@@ -179,6 +179,9 @@ OBJECT_POINTER(lacon::Image)
 %typemap(check) lacon::Object &untracked "";
 %ignore lacon::_python_require_alive;
 %ignore lacon::ObjectDestructionObserver;
+%ignore lacon::Object::measure_content;
+%ignore lacon::Label::measure_content;
+%ignore lacon::Image::measure_content;
 %ignore lacon::Object::observe_destruction;
 %ignore lacon::Object::unobserve_destruction;
 
@@ -217,6 +220,7 @@ OBJECT_POINTER(lacon::Image)
 %ignore lacon::operator|;
 %ignore lacon::operator&;
 %rename(None_) lacon::StylePropertyFlag::None;
+%rename(None_) lacon::Layout::None;
 %rename(None_) lacon::BorderSide::None;
 %rename(None_) lacon::GradientDirection::None;
 %rename(None_) lacon::TextDecoration::None;

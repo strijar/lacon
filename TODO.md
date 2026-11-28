@@ -19,6 +19,12 @@
 - [x] Python Button: SDL-окно/мышь, local styles, Font/PNG, Python callbacks, stop/вложенность/исключения, удержание ресурсов — реализация принята.
 - [x] Python: destroy(), native-delete invalidation, общая запись жизни и проверка аргументов — реализация принята.
 - [x] Python: generated new → MemoryError, shared Style и виртуальные on_event/on_draw для Object/виджетов — реализация принята. Указательные свойства, overrides драйверов и borrowed text/image tasks из Python не входят в текущий блок.
+- [x] Layout + Flex: padding/gaps, row/column, wrap/reverse, alignment/grow, пересчёт дерева, content/percent sizing; визуальные SDL-примеры C++/Python — реализация принята.
+- [ ] Grid — следующий отдельный блок после Layout + Flex.
+- [ ] Scrolling — после Grid.
+- [ ] Draw: скруглённые прямоугольники и границы — после scrolling.
+- [ ] Slider — после расширения Draw.
+- [ ] Switch — после Slider.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 
 ## Первое задание (только после явного разрешения)

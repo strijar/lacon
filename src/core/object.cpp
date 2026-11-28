@@ -14,6 +14,7 @@
  */
 
 #include "object.hpp"
+#include "math.hpp"
 #include "input/pointer_input.hpp"
 #include "display/display.hpp"
 
@@ -34,6 +35,13 @@ Object::Object(Object *parent) noexcept
         parent_->first_child_ = this;
     }
     parent_->last_child_ = this;
+    mark_layout_dirty();
+
+    const int64_t x = int64_t(parent_->coords_.x1) + parent_->style_value(StyleProperty::PadLeft).number;
+    const int64_t y = int64_t(parent_->coords_.y1) + parent_->style_value(StyleProperty::PadTop).number;
+
+    if (x >= coord_min && x <= coord_max && y >= coord_min && y <= coord_max)
+        apply_position(int32_t(x), int32_t(y));
 }
 
 Object::~Object() noexcept {
@@ -172,15 +180,34 @@ bool Object::set_position(int32_t x, int32_t y) noexcept {
     }
 
     if (parent_) {
-        // Each operand is in the LVGL plain coordinate range; sums fit int32_t.
-        x += parent_->coords_.x1;
-        y += parent_->coords_.y1;
+        const int64_t absolute_x = int64_t(x) + parent_->coords_.x1 + parent_->style_value(StyleProperty::PadLeft).number;
+        const int64_t absolute_y = int64_t(y) + parent_->coords_.y1 + parent_->style_value(StyleProperty::PadTop).number;
+
+        if (absolute_x < coord_min || absolute_x > coord_max || absolute_y < coord_min || absolute_y > coord_max)
+            return false;
+        x = int32_t(absolute_x);
+        y = int32_t(absolute_y);
     }
 
     return set_absolute_position(x, y);
 }
 
 bool Object::set_absolute_position(int32_t x, int32_t y) noexcept {
+    if (parent_) {
+        const int64_t rx = int64_t(x) - parent_->coords_.x1 - parent_->style_value(StyleProperty::PadLeft).number;
+        const int64_t ry = int64_t(y) - parent_->coords_.y1 - parent_->style_value(StyleProperty::PadTop).number;
+
+        if (rx < coord_min || rx > coord_max || ry < coord_min || ry > coord_max)
+            return false;
+    }
+    if (!apply_position(x, y))
+        return false;
+    requested_position_ = position();
+    mark_layout_dirty();
+    return true;
+}
+
+bool Object::apply_position(int32_t x, int32_t y) noexcept {
     if (x < coord_min || x > coord_max || y < coord_min || y > coord_max) {
         return false;
     }
@@ -239,6 +266,14 @@ void Object::move_by(int32_t dx, int32_t dy) noexcept {
 }
 
 bool Object::set_size(int32_t width, int32_t height) noexcept {
+    if (!apply_size(width, height))
+        return false;
+    requested_size_ = { width, height };
+    mark_layout_dirty();
+    return true;
+}
+
+bool Object::apply_size(int32_t width, int32_t height) noexcept {
     if (width < 0 || height < 0 || width > coord_max || height > coord_max) {
         return false;
     }
@@ -257,7 +292,14 @@ bool Object::set_size(int32_t width, int32_t height) noexcept {
 
 Point Object::position() const noexcept {
     if (parent_) {
-        return { coords_.x1 - parent_->coords_.x1, coords_.y1 - parent_->coords_.y1 };
+        const int64_t x = int64_t(coords_.x1) - parent_->coords_.x1 - parent_->style_value(StyleProperty::PadLeft).number;
+        const int64_t y = int64_t(coords_.y1) - parent_->coords_.y1 - parent_->style_value(StyleProperty::PadTop).number;
+
+        // Styles can be temporarily invalid until update_layout rejects them.
+        return { int32_t(x < coord_min ? coord_min : x > coord_max ? coord_max
+                                                                   : x),
+                 int32_t(y < coord_min ? coord_min : y > coord_max ? coord_max
+                                                                   : y) };
     }
 
     return absolute_position();
