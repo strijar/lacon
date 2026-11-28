@@ -17,7 +17,8 @@
 - [ ] Image: трансформации и recolor — отложены до отдельного задания.
 - [x] Первый эксперимент Python/SWIG: генерация из заголовков, Object/Button/Label, геометрия, UTF-8, Python-наследование и удержание дерева — принят.
 - [x] Python Button: SDL-окно/мышь, local styles, Font/PNG, Python callbacks, stop/вложенность/исключения, удержание ресурсов — реализация принята.
-- [ ] Python: native-delete invalidation, ошибки generated new/MemoryError, shared Style и виртуальные overrides — отдельные согласованные блоки.
+- [x] Python: destroy(), native-delete invalidation, общая запись жизни и проверка аргументов — реализация принята.
+- [ ] Python: ошибки generated new/MemoryError, shared Style и виртуальные overrides — отдельные согласованные блоки.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 
 ## Первое задание (только после явного разрешения)

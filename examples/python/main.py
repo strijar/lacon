@@ -23,7 +23,7 @@ class Window(lacon.Object):
 window = Window()
 assert isinstance(window.button, lacon.Object)
 assert window.caption() == 'Привет, Python!'
-assert window.thisown and not window.button.thisown and not window.label.thisown
+assert not window.thisown and not window.button.thisown and not window.label.thisown
 assert window.button.area().width() == 120
 assert window.label.absolute_position().x == 12
 

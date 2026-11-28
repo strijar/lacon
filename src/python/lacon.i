@@ -30,6 +30,45 @@
     $1 = bytes;
     $2 = (size_t)length;
 }
+// Check Object arguments after ALL input conversion, before any native access.
+// Keep the original Python proxy in a local because check typemaps operate on
+// converted arguments. One rule is applied to all exported Object subclasses.
+%define OBJECT_POINTER(TYPE)
+%typemap(in) TYPE * (PyObject *object_proxy) {
+    object_proxy = $input;
+    void *pointer = nullptr;
+    int converted = SWIG_ConvertPtr($input, &pointer, $descriptor(TYPE *), $disown);
+    if (!SWIG_IsOK(converted)) SWIG_exception_fail(SWIG_TypeError, "expected Object pointer");
+    $1 = static_cast<TYPE *>(pointer);
+}
+%typemap(check) TYPE * {
+    // SWIG's internal owning-pointer finalizer has no Python proxy. Successful
+    // Object registration disowns it; only failed construction can reach it.
+    if ($1 && strncmp("$symname", "delete_", 7) != 0 &&
+        !lacon::_python_require_alive(object_proxy$argnum, $1)) SWIG_fail;
+}
+%enddef
+OBJECT_POINTER(lacon::Object)
+OBJECT_POINTER(lacon::Button)
+OBJECT_POINTER(lacon::Label)
+OBJECT_POINTER(lacon::Image)
+%typemap(in) lacon::Object & (PyObject *object_proxy) {
+    object_proxy = $input;
+    void *pointer = nullptr;
+    int converted = SWIG_ConvertPtr($input, &pointer, $descriptor(lacon::Object *), 0);
+    if (!SWIG_IsOK(converted) || !pointer) SWIG_exception_fail(SWIG_TypeError, "expected Object reference");
+    $1 = static_cast<lacon::Object *>(pointer);
+}
+%typemap(check) lacon::Object & {
+    if (!lacon::_python_require_alive(object_proxy$argnum, $1)) SWIG_fail;
+}
+// Only the private registration bridge accepts a fresh, not-yet-tracked object.
+%typemap(check) lacon::Object &untracked "";
+%ignore lacon::_python_require_alive;
+%ignore lacon::ObjectDestructionObserver;
+%ignore lacon::Object::observe_destruction;
+%ignore lacon::Object::unobserve_destruction;
+
 %newobject lacon::load_png;
 %newobject lacon::decode_png;
 

@@ -10,17 +10,30 @@ namespace lacon {
 class Display;
 class Layer;
 
+// Optional service hook, not an application event. Borrowed by one Object.
+// Must outlive the registration or unregister before destruction. Notification
+// must only invalidate native state: no Object access, events, tree mutation,
+// Python calls or release of application-owned resources. No exceptions.
+
+class ObjectDestructionObserver {
+  public:
+    virtual ~ObjectDestructionObserver() noexcept = default;
+    virtual void object_destroyed() noexcept = 0;
+};
+
 class Object {
   public:
     // Родитель владеет детьми. Дети создаются только отдельным new
     // (не на стеке, не как поля других объектов и не через new[]).
     // Рекомендуется new (std::nothrow) с проверкой результата.
     // Корень может иметь автоматическое время жизни. Конструктор не выделяет память.
+
     explicit Object(Object *parent = nullptr) noexcept;
 
     // Удаляет поддерево и исключает объект из списка родителя.
     // Деструкторы не отправляют события, не вызывают прикладные обработчики
     // и не меняют другие узлы дерева самостоятельно.
+
     virtual ~Object() noexcept;
 
     Object(const Object &) = delete;
@@ -29,7 +42,15 @@ class Object {
     Object(Object &&) = delete;
     Object &operator=(Object &&) = delete;
 
+    // No allocation. Only one observer; another observer is rejected unchanged.
+    // Called once at entry to Object's base destructor, after derived destruction
+    // and before children. No callbacks/reentry are allowed from derived destructors.
+
+    bool observe_destruction(ObjectDestructionObserver &observer) noexcept;
+    void unobserve_destruction(ObjectDestructionObserver &observer) noexcept;
+
     // Указатели не передают владение и действуют до удаления объекта.
+
     Object       *parent() noexcept;
     const Object *parent() const noexcept;
 
@@ -48,12 +69,14 @@ class Object {
     // Перестановка только внутри списка детей одного родителя.
     // nullptr означает конец списка; перед собой — успех без изменений.
     // Нет родителя или sibling имеет другого родителя — false без изменений.
+
     bool move_before(Object *sibling) noexcept;
 
     // Pixel geometry, applied immediately, without style/layout sizing; old/new areas are invalidated.
     // New objects have size 0x0 and relative position (0, 0).
     // False leaves the whole tree unchanged: invalid size/position or any
     // descendant would exceed coord_min..coord_max. Zero sizes are allowed.
+
     bool set_position(int32_t x, int32_t y) noexcept;
     bool set_absolute_position(int32_t x, int32_t y) noexcept;
     bool set_size(int32_t width, int32_t height) noexcept;
@@ -66,6 +89,7 @@ class Object {
     Area    area() const noexcept; // Absolute inclusive bounds, returned by value.
 
     // Translation only, no clipping. Input points are in the plain pixel range.
+
     Point local_to_absolute(Point point) const noexcept;
     Point absolute_to_local(Point point) const noexcept;
 
@@ -76,10 +100,12 @@ class Object {
     // Active callbacks (including nested calls) must not access a destroyed receiver.
     // Added callbacks are visible to the next/nested pass (from on_event: this pass).
     // Removal takes effect immediately; false means the registration was absent.
+
     bool add_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
     bool remove_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
 
     // Use the same receiver static type for add/remove: it identifies the thunk.
+
     template <auto Method, class T>
 
     bool add_event_handler(EventCode code, T *receiver) noexcept {
@@ -99,6 +125,7 @@ class Object {
     // локальные RAII-деструкторы тоже не должны обращаться к нему.
     // После потенциально удаляющего вызова проверять свой Event::stopped().
     // Это не гарантирует жизнь других объектов или сохранённых указателей.
+
     bool send_event(EventCode code, void *param = nullptr) noexcept;
 
     // Shared styles are borrowed and must outlive this Object or be detached first.
@@ -106,14 +133,17 @@ class Object {
     // Reattaching the same style/selector moves it to the newest position.
     // Up to 63 attachments (including locals), as in LVGL. False on invalid
     // selector, capacity/allocation failure; existing attachments unchanged.
+
     bool add_style(const Style &style, StyleSelector selector = {}) noexcept;
 
     // nullptr matches all styles. Any part/state are removal wildcards only.
     // Removes owned local styles too; returns number of removed attachments.
+
     uint8_t remove_style(const Style *style = nullptr, StyleSelector selector = { Part::Any, State::Any }) noexcept;
 
     // One owned local Style per exact selector, created on first assignment.
     // Set/remove can allocate; false leaves previous values unchanged.
+
     bool set_local_style(StyleProperty property, int32_t value, StyleSelector selector = {}) noexcept;
     bool set_local_style(StyleProperty property, Color value, StyleSelector selector = {}) noexcept;
     bool set_local_style(StyleProperty property, const void *value, StyleSelector selector = {}) noexcept;
@@ -124,6 +154,7 @@ class Object {
     // Inherited properties: requested part -> own Main -> ancestors' Main.
     // Each ancestor uses its own state. No allocation or callbacks during lookup.
     // find_style_value excludes defaults; false leaves value unchanged.
+
     bool       find_style_value(StyleProperty property, StyleValue &value, Part part = Part::Main) const noexcept;
     StyleValue style_value(StyleProperty property, Part part = Part::Main) const noexcept;
 
@@ -140,6 +171,7 @@ class Object {
 
     // Invalidate visible bounds, clipped by ancestors; no allocation.
     // Call after custom drawing data or directly shared Style changes.
+
     void invalidate() const noexcept;
     void set_hidden(bool hidden) noexcept;
     bool hidden() const noexcept {
@@ -148,6 +180,7 @@ class Object {
 
     // Input hit-test eligibility. Plain Objects are clickable, Labels are not.
     // Does not hide the object or exclude its children from hit testing.
+
     void set_clickable(bool clickable) noexcept {
         clickable_ = clickable;
     }
@@ -161,12 +194,14 @@ class Object {
   protected:
     // Derived overrides call Object::on_event to retain Pressed/Released/PressLost
     // state changes before application callbacks. Other state bits are preserved.
+
     virtual void on_event(Event &event) noexcept;
 
     // Main drawing before children. Default draws flat Main BgColor/BgOpacity.
     // Only enqueue drawing within current clip; false propagates allocation failure.
     // No tree/style/geometry mutation, events or deletion during draw/flush.
     // Derived classes call Object::on_draw explicitly if they want its background.
+
     virtual bool on_draw(Layer &layer) const noexcept;
     uint8_t      draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
 
@@ -190,24 +225,26 @@ class Object {
     void release_event_handlers() noexcept;
 
     // Исключает из списка, сохраняя parent_ для последующей вставки.
+
     void unlink_from_siblings() noexcept;
 
     bool can_move_by(int32_t dx, int32_t dy) const noexcept;
     void move_by(int32_t dx, int32_t dy) noexcept;
 
-    Object     *parent_;
-    Object     *first_child_;
-    Object     *last_child_;
-    Object     *previous_sibling_;
-    Object     *next_sibling_;
-    EventList  *event_list_;
-    Area        coords_;
-    StyleEntry *styles_ = nullptr;
-    uint8_t     style_count_ = 0;
-    State       state_ = State::Default;
-    Display    *display_ = nullptr; // Set only on the attached root.
-    bool        hidden_ = false;
-    bool        clickable_ = true;
+    ObjectDestructionObserver *destruction_observer_ = nullptr;
+    Object                    *parent_;
+    Object                    *first_child_;
+    Object                    *last_child_;
+    Object                    *previous_sibling_;
+    Object                    *next_sibling_;
+    EventList                 *event_list_;
+    Area                       coords_;
+    StyleEntry                *styles_ = nullptr;
+    uint8_t                    style_count_ = 0;
+    State                      state_ = State::Default;
+    Display                   *display_ = nullptr; // Set only on the attached root.
+    bool                       hidden_ = false;
+    bool                       clickable_ = true;
 };
 
 } // namespace lacon

@@ -37,6 +37,12 @@ Object::Object(Object *parent) noexcept
 }
 
 Object::~Object() noexcept {
+    ObjectDestructionObserver *observer = destruction_observer_;
+
+    destruction_observer_ = nullptr;
+    if (observer)
+        observer->object_destroyed();
+
     PointerInput::object_deleted(this);
     invalidate();
     if (display_)
@@ -55,6 +61,19 @@ Object::~Object() noexcept {
     }
 
     release_styles();
+}
+
+bool Object::observe_destruction(ObjectDestructionObserver &observer) noexcept {
+    if (destruction_observer_ && destruction_observer_ != &observer)
+        return false;
+
+    destruction_observer_ = &observer;
+    return true;
+}
+
+void Object::unobserve_destruction(ObjectDestructionObserver &observer) noexcept {
+    if (destruction_observer_ == &observer)
+        destruction_observer_ = nullptr;
 }
 
 Object *Object::parent() noexcept {

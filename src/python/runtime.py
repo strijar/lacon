@@ -5,6 +5,44 @@ import types as _types
 import weakref as _weakref
 
 
+# Capsules have no Python owner/callback/resource references. This index keeps
+# observers alive even when a native child has no Python proxy. Dead entries are
+# reclaimed on a Python boundary; old proxies retain their own dead capsule.
+_lifetimes = {}
+_roots = _weakref.WeakSet()
+_sweeping = False
+
+
+def _sweep():
+    global _sweeping
+    if _sweeping:
+        return
+    _sweeping = True
+    try:
+        for address, lifetime in tuple(_lifetimes.items()):
+            if not _python_alive(lifetime) and _lifetimes.get(address) is lifetime:
+                del _lifetimes[address]
+        for root in tuple(_roots):
+            if hasattr(root, '_handlers'):
+                root._handlers[:] = [record for record in root._handlers
+                                     if _python_alive(record[0])]
+            resources = getattr(root, '_resources', {})
+            for lifetime in tuple(resources):
+                if not _python_alive(lifetime):
+                    resources.pop(lifetime, None)
+    finally:
+        _sweeping = False
+
+
+def _register(obj):
+    address = int(obj.this)
+    lifetime = _lifetimes.get(address)
+    if lifetime is None or not _python_alive(lifetime):
+        lifetime = _python_watch(obj)
+        _lifetimes[address] = lifetime
+    obj._lifetime = lifetime
+
+
 def _main_thread():
     if _threading.current_thread() is not _threading.main_thread():
         raise RuntimeError('Lacon Python API must run on the main thread')
@@ -12,8 +50,11 @@ def _main_thread():
 
 def _check(self):
     _main_thread()
+    _sweep()
     if getattr(self, 'this', None) is None:
         raise ReferenceError('native resource is closed or uninitialized')
+    if isinstance(self, Object) and not _python_alive(self._lifetime):
+        raise ReferenceError('native Object has been destroyed')
 
 
 def _owner(obj):
@@ -30,9 +71,19 @@ def _tree_constructor(original):
                 raise TypeError('parent must be an Object or None')
             _check(parent)
         original(self, parent)
-        if parent is not None:
-            self.thisown = False
-            self._tree_owner = _owner(parent)
+        try:
+            _register(self)
+            if parent is not None:
+                self._tree_owner = _owner(parent)
+            self.thisown = False  # Never let SWIG delete a stale numeric pointer.
+            if parent is None:
+                # No reference to self in the finalizer: Python cycles stay collectable.
+                _weakref.finalize(self, _python_destroy, self._lifetime)
+                _roots.add(self)
+        except BaseException:
+            if not self.thisown:
+                _python_destroy(self._lifetime)
+            raise
     return initialize
 
 
@@ -41,6 +92,7 @@ def _tree_result(original):
         _check(self)
         result = original(self, *args)
         if result is not None:
+            _register(result)
             result._tree_owner = _owner(self)
         return result
     return lookup
@@ -54,6 +106,7 @@ def _guard(original):
             return original(self, *args, **kwargs)
         finally:
             self._busy -= 1
+            _sweep()
     return call
 
 
@@ -82,8 +135,10 @@ def _borrow(resource, borrower):
 
 
 def _has_borrowers(resource):
-    return any(getattr(b, 'this', None) is not None
-               for b in getattr(resource, '_borrowers', ()))
+    borrows = getattr(resource, '_object_borrows', [])
+    borrows[:] = [lifetime for lifetime in borrows if _python_alive(lifetime)]
+    return bool(borrows) or any(getattr(b, 'this', None) is not None
+                               for b in getattr(resource, '_borrowers', ()))
 
 
 def _resource_constructor(original, dependency_names):
@@ -164,14 +219,20 @@ def _resource_setter(original):
     def bind(self, resource):
         _check(self)
         if resource is not None:
+            _check(resource)
             owner = _owner(self)
-            _borrow(resource, owner)
+            lifetime = self._lifetime
+            if not hasattr(resource, '_object_borrows'):
+                resource._object_borrows = []
+            if not any(t is lifetime for t in resource._object_borrows):
+                resource._object_borrows.append(lifetime)
             if not hasattr(owner, '_resources'):
-                owner._resources = []
-            # Conservative retention until the whole tree is destroyed, even
-            # after replacing a resource or binding through a temporary alias.
-            if not any(r is resource for r in owner._resources):
-                owner._resources.append(resource)
+                owner._resources = {}
+            resources = owner._resources.setdefault(lifetime, [])
+            # Conservative retention until this native Object dies. Binding via
+            # an alias must keep resources alive even after that proxy disappears.
+            if not any(r is resource for r in resources):
+                resources.append(resource)
         return original(self, resource)
     return bind
 
@@ -191,8 +252,8 @@ class Event:
         return _python_event_code(self._capsule)
 
     def target(self):
-        self.code()  # Validate the capsule before exposing the borrowed target.
-        return self._target
+        _main_thread()
+        return self._target if _python_event_has_target(self._capsule) else None
 
     def stop(self):
         _main_thread()
@@ -216,15 +277,15 @@ def _add_event_handler(self, code, callback):
     root = _owner(self)
     if not hasattr(root, '_handlers'):
         root._handlers = []
-    address = int(self.this)
+    lifetime = self._lifetime
     for src, event_code, handler, bridge in root._handlers:
-        if src == address and event_code == code and _same_handler(handler, callback):
+        if src is lifetime and event_code == code and _same_handler(handler, callback):
             return False
 
     def bridge(capsule):
         callback(Event(capsule, self))
 
-    record = (address, code, callback, bridge)
+    record = (lifetime, code, callback, bridge)
     root._handlers.append(record)  # Own context before native registration.
     try:
         if _python_add_handler(self, code, bridge):
@@ -239,9 +300,9 @@ def _add_event_handler(self, code, callback):
 def _remove_event_handler(self, code, callback):
     _check(self)
     handlers = getattr(_owner(self), '_handlers', [])
-    address = int(self.this)
+    lifetime = self._lifetime
     for i, (src, event_code, handler, bridge) in enumerate(handlers):
-        if src == address and event_code == code and _same_handler(handler, callback):
+        if src is lifetime and event_code == code and _same_handler(handler, callback):
             if not _python_remove_handler(self, code, bridge):
                 return False
             del handlers[i]
@@ -249,6 +310,15 @@ def _remove_event_handler(self, code, callback):
     return False
 
 
+def _destroy(self):
+    _main_thread()
+    try:
+        _python_destroy(self._lifetime)
+    finally:
+        _sweep()
+
+
+Object.destroy = _destroy
 Object.add_event_handler = _add_event_handler
 Object.remove_event_handler = _remove_event_handler
 Object.send_event = _guard(_python_send_event)  # code only; no raw void* param.
