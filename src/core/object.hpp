@@ -69,17 +69,30 @@ class Object {
     Point local_to_absolute(Point point) const noexcept;
     Point absolute_to_local(Point point) const noexcept;
 
-    // Пара (code, адрес handler) уникальна. Object заимствует handler (см. EventHandler).
-    // Добавление выделяет память; false при отказе памяти или дубликате, без изменения списка.
-    // Добавление из handle() видно следующему/вложенному проходу;
-    // добавление из on_event() видно последующему проходу этого события.
-    bool add_event_handler(EventCode code, EventHandler &handler) noexcept;
+    // Unique (code, callback, context). Null callback/duplicate/allocation failure => false.
+    // Context is borrowed. Independent receivers must unsubscribe before destruction.
+    // A parent receiver may own the source children: destruction of the entire tree
+    // needs no unsubscribe, provided destructors never dispatch events.
+    // Active callbacks (including nested calls) must not access a destroyed receiver.
+    // Added callbacks are visible to the next/nested pass (from on_event: this pass).
+    // Removal takes effect immediately; false means the registration was absent.
+    bool add_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
+    bool remove_event_handler(EventCode code, EventCallback callback, void *context = nullptr) noexcept;
 
-    // false, если регистрации нет. Удаление (включая самоудаление) сразу
-    // исключает запись из будущих вызовов; активный handle() продолжает работу.
-    bool remove_event_handler(EventCode code, EventHandler &handler) noexcept;
+    // Use the same receiver static type for add/remove: it identifies the thunk.
+    template <auto Method, class T>
 
-    // on_event(), затем handle() в порядке регистрации. Сам обход не аллоцирует.
+    bool add_event_handler(EventCode code, T *receiver) noexcept {
+        return receiver && add_event_handler(code, &event_thunk<Method, T>, receiver);
+    }
+
+    template <auto Method, class T>
+
+    bool remove_event_handler(EventCode code, T *receiver) noexcept {
+        return receiver && remove_event_handler(code, &event_thunk<Method, T>, receiver);
+    }
+
+    // on_event(), затем callbacks в порядке регистрации. Сам обход не аллоцирует.
     // true: цель жива, даже если вызван stop(); false: цель уничтожена.
     // delete из обработчика допустим только для динамического объекта.
     // После удаления this/предка немедленно вернуться, не обращаясь к объекту;
@@ -147,6 +160,12 @@ class Object {
     uint8_t      draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
 
   private:
+    template <auto Method, class T>
+
+    static void event_thunk(Event &event, void *context) {
+        (static_cast<T *>(context)->*Method)(event);
+    }
+
     friend class Display;
 
     struct EventList;

@@ -8,6 +8,7 @@ namespace lacon {
 class Object;
 
 enum class EventCode : uint32_t {
+    Clicked = 10, // LVGL LV_EVENT_CLICKED: release without scrolling.
     User = 0x10000
 };
 
@@ -60,24 +61,12 @@ class Event {
     bool      deleted_;
 };
 
-// Object заимствует обработчик; состояние хранится в полях производного класса.
-// До уничтожения нужно снять все регистрации в ещё живых Object и завершить
-// все вызовы handle(), включая внешние вызовы при вложенной диспетчеризации.
-// Уничтожать выполняющийся обработчик нельзя, даже после снятия регистрации.
-// Деструктор не отписывается автоматически. Удаление Object не удаляет обработчик.
+// Callback не должен выбрасывать исключения.
+// context заимствован у приложения; nullptr допустим. Снятие регистрации
+// не завершает активный вызов. После уничтожения context обращаться к нему
+// нельзя, в том числе после возврата из вложенного события.
 
-class EventHandler {
-  public:
-    EventHandler() noexcept = default;
-    virtual ~EventHandler() noexcept = default;
-
-    EventHandler(const EventHandler &) = delete;
-    EventHandler &operator=(const EventHandler &) = delete;
-    EventHandler(EventHandler &&) = delete;
-    EventHandler &operator=(EventHandler &&) = delete;
-
-    virtual void handle(Event &event) noexcept = 0;
-};
+using EventCallback = void (*)(Event &event, void *context);
 
 } // namespace lacon
 

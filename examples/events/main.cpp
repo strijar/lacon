@@ -1,12 +1,10 @@
 #include "core/object.hpp"
-#include "core/event_handler.hpp"
 
 #include <cstdio>
 #include <new>
 
 using lacon::Event;
 using lacon::EventCode;
-using lacon::EventHandler;
 using lacon::Object;
 
 class DemoObject : public Object {
@@ -22,190 +20,238 @@ class DemoObject : public Object {
   protected:
     void on_event(Event &event) noexcept override {
         Object::on_event(event);
-        if (event.stopped())
+        if (event.stopped()) {
             return;
+        }
 
-        // User payload remains separate from the handler's typed state.
         std::printf("virtual %s: param=%d\n", name_, *static_cast<int *>(event.param()));
     }
 
   private:
-    const char *name_;
+    const char *name_; // Строковый литерал.
 };
 
-class Counter : public EventHandler {
-  public:
-    explicit Counter(const char *name) noexcept
-        : name_(name) {
-    }
-
-    unsigned calls = 0;
-
-    void handle(Event &event) noexcept override {
-        ++calls;
-        std::printf("%s: param=%d\n", name_, *static_cast<int *>(event.param()));
-    }
-
-  private:
-    const char *name_;
-};
-
-class ChangeHandlers : public EventHandler {
-  public:
-    ChangeHandlers(EventHandler &removed, EventHandler &added) noexcept
-        : removed_(removed), added_(added) {
-    }
-
-    bool ok = true;
-
-    void handle(Event &event) noexcept override {
-        Object *object = event.target();
-        int     nested_param = 2;
-
-        // Removing the registration does not destroy this handler. The fifth
-        // registration grows the array while the outer traversal remains active.
-        ok = object->remove_event_handler(EventCode::User, *this) &&
-             object->remove_event_handler(EventCode::User, removed_) &&
-             object->add_event_handler(EventCode::User, added_);
-        if (!ok) {
-            event.stop();
-            return;
-        }
-
-        std::puts("nested event sees added handler and skips removed registrations");
-
-        const bool alive = object->send_event(EventCode::User, &nested_param);
-
-        ok = ok && alive;
-        if (event.stopped())
-            return;
-        std::puts("back in outer event");
-    }
-
-  private:
-    EventHandler &removed_;
-    EventHandler &added_;
-};
-
-class DeleteFromNested : public EventHandler {
-  public:
-    explicit DeleteFromNested(EventHandler &added) noexcept
-        : added_(added) {
-    }
-
-    Object *parent = nullptr;
+struct Context {
     bool    ok = true;
+    int     tail_calls = 0;
+    int     added_calls = 0;
+    Object *parent = nullptr;
+};
 
-    void handle(Event &event) noexcept override {
-        if (*static_cast<int *>(event.param()) == 0) {
-            int        nested_param = 1;
-            const bool alive = event.target()->send_event(EventCode::User, &nested_param);
+static void unexpected(Event &, void *context) {
+    static_cast<Context *>(context)->ok = false;
+    std::puts("ERROR: removed/skipped callback was called");
+}
 
-            // This handler is external to the deleted tree and remains alive
-            // until both handle() calls return. Do not access the deleted target.
-            ok = ok && !alive && event.stopped() && event.target() == nullptr;
-            std::puts("nested event returned: outer target is also gone");
-            return;
-        }
+static void added(Event &event, void *context) {
+    ++static_cast<Context *>(context)->added_calls;
+    std::printf("added callback: param=%d\n", *static_cast<int *>(event.param()));
+}
 
-        ok = event.target()->add_event_handler(EventCode::User, added_) &&
-             event.target()->remove_event_handler(EventCode::User, *this);
+static void tail(Event &, void *context) {
+    ++static_cast<Context *>(context)->tail_calls;
+    std::puts("tail callback");
+}
 
-        Object *doomed = parent;
+static void stop_outer(Event &event, void *) {
+    if (*static_cast<int *>(event.param()) == 1) {
+        std::puts("stop outer event (object stays alive)");
+        event.stop();
+    }
+}
 
-        parent = nullptr;
-        std::puts("delete parent from nested handler");
-        delete doomed;
+static void change_handlers(Event &event, void *context) {
+    Context &state = *static_cast<Context *>(context);
+    Object  *object = event.target();
+    int      nested_param = 2;
+
+    // Записи пока только помечаются. Добавление пятой записи расширяет массив.
+    state.ok = object->remove_event_handler(EventCode::User, change_handlers, context) &&
+               object->remove_event_handler(EventCode::User, unexpected, context) &&
+               object->add_event_handler(EventCode::User, added, context);
+    if (!state.ok) {
+        event.stop();
         return;
     }
 
+    std::puts("nested event sees added handler and skips removed handlers");
+
+    bool alive = object->send_event(EventCode::User, &nested_param);
+
+    state.ok = state.ok && alive;
+    if (event.stopped()) {
+        return;
+    }
+
+    std::puts("back in outer event");
+}
+
+static void delete_from_nested(Event &event, void *context) {
+    Context &state = *static_cast<Context *>(context);
+
+    if (*static_cast<int *>(event.param()) == 0) {
+        int  nested_param = 1;
+        bool alive = event.target()->send_event(EventCode::User, &nested_param);
+
+        // state и Event находятся вне удалённого дерева. К объекту не обращаемся.
+        state.ok = state.ok && !alive && event.stopped() && event.target() == nullptr;
+        std::puts("nested event returned: outer target is also gone");
+        return;
+    }
+
+    // Расширение массива и самоудаление регистрации при двух активных обходах.
+    state.ok = event.target()->add_event_handler(EventCode::User, added, context) &&
+               event.target()->remove_event_handler(EventCode::User, delete_from_nested, context);
+
+    Object *parent = state.parent;
+
+    state.parent = nullptr;
+    std::puts("delete parent from nested callback");
+    delete parent;
+    return;
+}
+
+// Only existing Object children; these are not placeholder widgets.
+class Window : public Object {
+  public:
+    explicit Window(Object *parent = nullptr) noexcept
+        : Object(parent) {
+        ok_ = new (std::nothrow) Object(this);
+        cancel_ = new (std::nothrow) Object(this);
+        changed_ = new (std::nothrow) Object(this);
+        ready_ = ok_ && cancel_ && changed_ &&
+                 ok_->add_event_handler<&Window::on_ok>(EventCode::User, this) &&
+                 cancel_->add_event_handler<&Window::on_cancel>(EventCode::User, this) &&
+                 changed_->add_event_handler<&Window::on_changed>(EventCode::User, this);
+    }
+
+    bool demonstrate() noexcept {
+        if (!ready_)
+            return false;
+
+        Object *button = ok_; // Plain Object; the example sends the click explicitly.
+
+        if (!button->add_event_handler<&Window::on_click>(EventCode::Clicked, this))
+            return false;
+
+        if (!button->send_event(EventCode::Clicked) || click_calls_ != 1)
+            return false;
+
+        if (!button->remove_event_handler<&Window::on_click>(EventCode::Clicked, this))
+            return false;
+
+        if (!button->send_event(EventCode::Clicked) || click_calls_ != 1)
+            return false;
+
+        if (ok_->add_event_handler<&Window::on_ok>(EventCode::User, this))
+            return false;
+
+        if (!ok_->send_event(EventCode::User) || !cancel_->send_event(EventCode::User) ||
+            !changed_->send_event(EventCode::User))
+            return false;
+
+        if (!changed_->remove_event_handler<&Window::on_changed>(EventCode::User, this) ||
+            changed_->remove_event_handler<&Window::on_changed>(EventCode::User, this) ||
+            !changed_->send_event(EventCode::User) || changed_calls_ != 1)
+            return false;
+
+        if (!changed_->add_event_handler<&Window::on_changed>(EventCode::User, this) ||
+            !changed_->send_event(EventCode::User))
+            return false;
+
+        return ok_calls_ == 1 && cancel_calls_ == 1 && changed_calls_ == 2;
+    }
+
+    // No explicit unsubscribe: this window owns all sources; destructors do not dispatch.
   private:
-    EventHandler &added_;
+    void on_click(Event &) {
+        ++click_calls_;
+        std::puts("Window::on_click");
+    }
+
+    void on_ok(Event &) {
+        ++ok_calls_;
+    }
+
+    void on_cancel(Event &event) {
+        ++cancel_calls_;
+        event.stop();
+    }
+
+    void on_changed(Event &) {
+        ++changed_calls_;
+    }
+
+    Object  *ok_ = nullptr;
+    Object  *cancel_ = nullptr;
+    Object  *changed_ = nullptr;
+    bool     ready_ = false;
+    unsigned click_calls_ = 0;
+    unsigned ok_calls_ = 0;
+    unsigned cancel_calls_ = 0;
+    unsigned changed_calls_ = 0;
 };
 
 int main() {
-    // External handlers are declared first, so targets are destroyed first even
-    // on an early return. No callbacks/context or multiple inheritance needed.
-    Counter        unexpected("ERROR: removed/skipped handler");
-    Counter        added("added handler");
-    Counter        tail("tail handler");
-    auto           stop = lacon::make_event_handler([](Event &event) noexcept {
-        if (*static_cast<int *>(event.param()) == 1) {
-            std::puts("stop outer event (object stays alive)");
-            event.stop();
-        }
-    });
-    ChangeHandlers change(unexpected, added);
-    DemoObject     object("stable");
-    int            param = 1;
+    Window window;
 
-    if (!object.add_event_handler(EventCode::User, change) ||
-        !object.add_event_handler(EventCode::User, unexpected) ||
-        !object.add_event_handler(EventCode::User, stop) ||
-        !object.add_event_handler(EventCode::User, tail) ||
-        object.add_event_handler(EventCode::User, tail))
+    if (!window.demonstrate())
         return 1;
 
-    if (!object.send_event(EventCode::User, &param) || !change.ok ||
-        added.calls != 1 || tail.calls != 1 || unexpected.calls != 0)
+    Context    state;
+    DemoObject object("stable");
+    int        param = 1;
+
+    if (!object.add_event_handler(EventCode::User, change_handlers, &state) ||
+        !object.add_event_handler(EventCode::User, unexpected, &state) ||
+        !object.add_event_handler(EventCode::User, stop_outer, &state) ||
+        !object.add_event_handler(EventCode::User, tail, &state)) {
         return 1;
-
-    param = 3;
-    if (!object.send_event(EventCode::User, &param) || added.calls != 2 || tail.calls != 2 ||
-        !object.remove_event_handler(EventCode::User, added) ||
-        object.remove_event_handler(EventCode::User, added))
-        return 1;
-
-    // A short-lived listener is explicitly detached while the target stays alive.
-    {
-        unsigned calls = 0;
-        auto     temporary = lacon::make_event_handler([&calls, count = 0u](Event &event) mutable noexcept {
-            calls = ++count;
-            std::printf("lambda handler: param=%d, calls=%u\n", *static_cast<int *>(event.param()), calls);
-        });
-
-        if (!object.add_event_handler(EventCode::User, temporary))
-            return 1;
-
-        const bool alive = object.send_event(EventCode::User, &param) && object.send_event(EventCode::User, &param);
-        const bool detached = object.remove_event_handler(EventCode::User, temporary);
-
-        if (!alive || !detached || calls != 2)
-            return 1;
     }
 
-    if (!object.send_event(EventCode::User, &param) || tail.calls != 5)
+    if (!object.send_event(EventCode::User, &param) || !state.ok ||
+        state.added_calls != 1 || state.tail_calls != 1) {
         return 1;
+    }
 
-    Counter          deleted_added("ERROR: added during deletion");
-    Counter          deleted_skipped("ERROR: after target deletion");
-    DeleteFromNested deleting(deleted_added);
-    Object           root;
-    Object          *parent = new (std::nothrow) DemoObject("parent", &root);
-
-    if (!parent)
+    param = 3;
+    if (!object.send_event(EventCode::User, &param) || !state.ok ||
+        state.added_calls != 2 || state.tail_calls != 2 ||
+        !object.remove_event_handler(EventCode::User, added, &state)) {
         return 1;
+    }
+
+    Context deleting;
+    Object  root; // Освобождает дерево также при ошибке выделения памяти.
+    Object *parent = new (std::nothrow) DemoObject("parent", &root);
+
+    if (!parent) {
+        return 1;
+    }
 
     Object *child = new (std::nothrow) DemoObject("child", parent);
 
-    if (!child)
+    if (!child) {
         return 1;
+    }
 
     deleting.parent = parent;
-    if (!child->add_event_handler(EventCode::User, deleting))
+    if (!child->add_event_handler(EventCode::User, delete_from_nested, &deleting)) {
         return 1;
+    }
 
-    // Same handler may be registered for different codes. Fill the initial array
-    // so addition inside nested handle() also exercises array relocation.
+    // Заполнить начальный массив; первый из этих обработчиков подходит по коду,
+    // но не должен вызываться после удаления цели.
     for (uint32_t i = 0; i < 3; ++i) {
-        if (!child->add_event_handler(static_cast<EventCode>(0x10000 + i), deleted_skipped))
+        if (!child->add_event_handler(static_cast<EventCode>(0x10000 + i), unexpected, &deleting)) {
             return 1;
+        }
     }
 
     param = 0;
-    if (child->send_event(EventCode::User, &param) || !deleting.ok || root.first_child() ||
-        deleted_added.calls != 0 || deleted_skipped.calls != 0)
+    if (child->send_event(EventCode::User, &param) || !deleting.ok || root.first_child()) {
         return 1;
+    }
 
     std::puts("events example: OK");
     return 0;
