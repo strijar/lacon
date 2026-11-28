@@ -1,4 +1,5 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
+ * src/draw/sw/lv_draw_sw_img.c (untransformed image path);
  * src/draw/sw/lv_draw_sw.c, lv_draw_sw_fill.c, lv_draw_sw_line.c;
  * src/draw/sw/blend/lv_draw_sw_blend.c, lv_draw_sw_blend_to_rgb888.c,
  * lv_draw_sw_blend_to_argb8888.c; src/misc/lv_color_op.c (mix32);
@@ -180,6 +181,42 @@ static bool render_text(DrawBuffer &buffer, const Area &bounds, const DrawTask &
     return true;
 }
 
+// LVGL no-mask normal image blend. Intersect before deriving source offsets;
+// DrawBuffer::pixel applies each buffer's independent row stride.
+static void blend_image(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept {
+    const DrawBuffer &source = *task.image.source;
+    const bool        source_alpha = source.format() == ColorFormat::ARGB8888;
+    const bool        destination_alpha = buffer.format() == ColorFormat::ARGB8888;
+    const uint8_t     src_bytes = bytes_per_pixel(source.format());
+    const uint8_t     dst_bytes = bytes_per_pixel(buffer.format());
+    const uint8_t     opacity = task.image.opacity;
+
+    for (int32_t y = task.clip.y1; y <= task.clip.y2; ++y) {
+        const uint8_t *src = source.pixel(uint32_t(task.clip.x1 - task.area.x1), uint32_t(y - task.area.y1));
+        uint8_t       *dst = buffer.pixel(uint32_t(task.clip.x1 - bounds.x1), uint32_t(y - bounds.y1));
+
+        for (int32_t x = task.clip.x1; x <= task.clip.x2; ++x) {
+            const Color   color { src[0], src[1], src[2] };
+            const uint8_t alpha = source_alpha ? (opacity >= 253 ? src[3] : uint8_t((uint32_t(src[3]) * opacity) >> 8)) : (opacity >= 253 ? 255 : opacity);
+
+            if (alpha >= 253) {
+                dst[0] = color.blue;
+                dst[1] = color.green;
+                dst[2] = color.red;
+                if (destination_alpha)
+                    dst[3] = alpha;
+            } else if (destination_alpha) {
+                if (alpha > 2 || dst[3] <= 2)
+                    mix_argb(dst, color, alpha);
+            } else if (alpha != 0) {
+                mix_rgb(dst, color, alpha);
+            }
+            src += src_bytes;
+            dst += dst_bytes;
+        }
+    }
+}
+
 bool render_software(Layer &layer) noexcept {
     if (!layer.valid())
         return false;
@@ -198,6 +235,10 @@ bool render_software(Layer &layer) noexcept {
                 // The axis-aligned LVGL line path is a filled rectangle with exact
                 // endpoint/width bounds, computed when the line task was created.
                 blend_fill(layer.buffer_, layer.bounds_, *task, task->line.color, task->line.opacity);
+                break;
+
+            case DrawTaskType::Image:
+                blend_image(layer.buffer_, layer.bounds_, *task);
                 break;
 
             case DrawTaskType::Text:

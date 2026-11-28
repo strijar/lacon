@@ -9,7 +9,8 @@ namespace lacon {
 enum class DrawTaskType {
     Fill,
     Line,
-    Text
+    Text,
+    Image
 };
 
 // Descriptor and task share a single allocation, as in lv_draw_add_task.
@@ -20,9 +21,10 @@ struct DrawTask {
     Area         area;
     Area         clip;
     union {
-        FillDescriptor fill;
-        LineDescriptor line;
-        TextDescriptor text;
+        FillDescriptor  fill;
+        LineDescriptor  line;
+        TextDescriptor  text;
+        ImageDescriptor image;
     };
 
     DrawTask(Area area, Area clip, const FillDescriptor &descriptor) noexcept
@@ -35,6 +37,10 @@ struct DrawTask {
 
     DrawTask(Area area, Area clip, const TextDescriptor &descriptor) noexcept
         : type(DrawTaskType::Text), area(area), clip(clip), text(descriptor) {
+    }
+
+    DrawTask(Area area, Area clip, const ImageDescriptor &descriptor) noexcept
+        : type(DrawTaskType::Image), area(area), clip(clip), image(descriptor) {
     }
 };
 

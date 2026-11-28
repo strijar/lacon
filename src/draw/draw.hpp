@@ -40,6 +40,13 @@ struct TextDescriptor {
 // result unchanged. Empty text has width 0 and one font line of height.
 bool measure_text(const TextDescriptor &descriptor, int32_t width, Size &result) noexcept;
 
+// Borrowed buffer and pixels must remain alive and unchanged until render/discard.
+// RGB888, XRGB8888 or straight-alpha ARGB8888; no scaling or conversion on load.
+struct ImageDescriptor {
+    const DrawBuffer *source = nullptr;
+    uint8_t           opacity = 255;
+};
+
 struct DrawTask;
 class Layer;
 
@@ -100,6 +107,11 @@ class Layer {
     // One text task; glyphs are rasterized synchronously during render_software.
     // FreeType may allocate during rendering. Failure propagates to Display retry.
     bool text(const Area &area, const TextDescriptor &descriptor) noexcept;
+
+    // Draw at native size from an absolute top-left position. Source storage must
+    // not overlap the destination (including separately attached buffer views).
+    bool image(Point origin, const ImageDescriptor &descriptor) noexcept;
+
     bool has_tasks() const noexcept {
         return head_ != nullptr;
     }

@@ -23,6 +23,7 @@ add_library(lacon STATIC
     src/draw/draw_label.cpp
     src/font/font.cpp
     src/widgets/label.cpp
+    src/widgets/image.cpp
     src/widgets/button.cpp
     src/input/pointer_input.cpp
 )
@@ -83,3 +84,7 @@ endif()
 add_executable(label examples/label/main.cpp)
 target_link_libraries(label PRIVATE lacon)
 target_compile_options(label PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(image examples/image/main.cpp)
+target_link_libraries(image PRIVATE lacon)
+target_compile_options(image PRIVATE -Wall -Wextra -Wpedantic)

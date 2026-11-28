@@ -1,5 +1,6 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * src/draw/lv_draw.h, lv_draw.c, lv_draw_rect.c, lv_draw_line.c;
+ * src/draw/lv_draw_image.c (native-size image task);
  * src/draw/sw/lv_draw_sw_line.c (axis-aligned bounds). */
 /*
  * MIT licence
@@ -133,6 +134,41 @@ bool Layer::text(const Area &area, const TextDescriptor &descriptor) noexcept {
     if (descriptor.opacity <= 2 || !*descriptor.text || !area.intersect(clip_, clip))
         return true;
     auto *task = new (std::nothrow) DrawTask(area, clip, descriptor);
+    if (!task)
+        return false;
+    append(task);
+    return true;
+}
+
+bool Layer::image(Point origin, const ImageDescriptor &descriptor) noexcept {
+    const DrawBuffer *source = descriptor.source;
+
+    if (!valid() || !valid_point(origin) || !source || source->empty())
+        return false;
+
+    if (source->format() != ColorFormat::RGB888 && source->format() != ColorFormat::XRGB8888 && source->format() != ColorFormat::ARGB8888)
+        return false;
+
+    const uintptr_t src = reinterpret_cast<uintptr_t>(source->data());
+    const uintptr_t dst = reinterpret_cast<uintptr_t>(buffer_.data());
+
+    if (src <= dst ? dst - src < source->capacity() : src - dst < buffer_.capacity())
+        return false;
+
+    const int64_t right = int64_t(origin.x) + source->width() - 1;
+    const int64_t bottom = int64_t(origin.y) + source->height() - 1;
+
+    if (right > coord_max || bottom > coord_max)
+        return false;
+
+    const Area area { origin.x, origin.y, int32_t(right), int32_t(bottom) };
+    Area       clip;
+
+    if (descriptor.opacity <= 2 || !area.intersect(clip_, clip))
+        return true;
+
+    auto *task = new (std::nothrow) DrawTask(area, clip, descriptor);
+
     if (!task)
         return false;
     append(task);
