@@ -12,6 +12,7 @@ add_library(lacon STATIC
     src/core/object.cpp
     src/core/object_layout.cpp
     src/layouts/flex.cpp
+    src/layouts/grid.cpp
     src/core/event.cpp
     src/core/area.cpp
     src/core/color.cpp
@@ -89,6 +90,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(grid examples/grid/main.cpp)
+    target_link_libraries(grid PRIVATE lacon_example_sdl)
+    target_compile_options(grid PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(layout examples/layout/main.cpp)
     target_link_libraries(layout PRIVATE lacon_example_sdl)

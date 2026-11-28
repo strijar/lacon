@@ -26,6 +26,14 @@ static uint32_t property_group(StyleProperty property) noexcept {
 
 StyleValueType style_property_type(StyleProperty property) noexcept {
     switch (property) {
+        case StyleProperty::GridColumnAlign:
+        case StyleProperty::GridRowAlign:
+        case StyleProperty::GridCellColumnPosition:
+        case StyleProperty::GridCellColumnSpan:
+        case StyleProperty::GridCellXAlign:
+        case StyleProperty::GridCellRowPosition:
+        case StyleProperty::GridCellRowSpan:
+        case StyleProperty::GridCellYAlign:
         case StyleProperty::Layout:
         case StyleProperty::FlexFlow:
         case StyleProperty::FlexMainPlace:
@@ -120,6 +128,8 @@ StyleValueType style_property_type(StyleProperty property) noexcept {
         case StyleProperty::Recolor:
             return StyleValueType::Color;
 
+        case StyleProperty::GridColumnDescriptor:
+        case StyleProperty::GridRowDescriptor:
         case StyleProperty::BgGradient:
         case StyleProperty::BgImageSource:
         case StyleProperty::TextFont:
@@ -135,6 +145,16 @@ StyleValueType style_property_type(StyleProperty property) noexcept {
 StylePropertyFlag style_property_flags(StyleProperty property) noexcept {
     using Flag = StylePropertyFlag;
     switch (property) {
+        case StyleProperty::GridColumnAlign:
+        case StyleProperty::GridRowAlign:
+        case StyleProperty::GridCellColumnPosition:
+        case StyleProperty::GridCellColumnSpan:
+        case StyleProperty::GridCellXAlign:
+        case StyleProperty::GridCellRowPosition:
+        case StyleProperty::GridCellRowSpan:
+        case StyleProperty::GridCellYAlign:
+        case StyleProperty::GridColumnDescriptor:
+        case StyleProperty::GridRowDescriptor:
         case StyleProperty::Layout:
         case StyleProperty::FlexFlow:
         case StyleProperty::FlexMainPlace:
@@ -217,6 +237,10 @@ StylePropertyFlag style_property_flags(StyleProperty property) noexcept {
 
 StyleValue style_default_value(StyleProperty property) noexcept {
     switch (property) {
+        case StyleProperty::GridCellColumnSpan:
+        case StyleProperty::GridCellRowSpan:
+            return StyleValue(int32_t(1));
+
         case StyleProperty::TransformScaleX:
         case StyleProperty::TransformScaleY:
             return StyleValue(int32_t(256));

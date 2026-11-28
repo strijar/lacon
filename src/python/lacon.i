@@ -203,6 +203,8 @@ OBJECT_POINTER(lacon::Image)
 %ignore lacon::Object::get_local_style;
 %ignore lacon::Object::find_style_value;
 %ignore lacon::Object::style_value;
+// Grid descriptors borrow native arrays; raw-pointer policy also applies here.
+%ignore lacon::Object::set_grid_template;
 %ignore lacon::Object::display;
 %ignore lacon::Glyph;
 %ignore lacon::Font::glyph;

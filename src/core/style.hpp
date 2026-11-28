@@ -160,12 +160,23 @@ enum class StyleProperty : uint8_t {
     FlexCrossPlace = 162,
     FlexTrackPlace = 163,
     FlexGrow = 164,
+    GridColumnDescriptor = 165,
+    GridRowDescriptor = 166,
+    GridColumnAlign = 168,
+    GridRowAlign = 169,
+    GridCellColumnPosition = 170,
+    GridCellColumnSpan = 171,
+    GridCellXAlign = 172,
+    GridCellRowPosition = 173,
+    GridCellRowSpan = 174,
+    GridCellYAlign = 175,
 };
 
-// LVGL layout/flex values; only Flex is included in this block.
+// LVGL layout, flex and grid values.
 
 enum class Layout : uint8_t { None,
-                              Flex };
+                              Flex,
+                              Grid };
 enum class FlexFlow : uint8_t {
     Row = 0,
     Column = 1,
@@ -182,6 +193,23 @@ enum class FlexAlign : uint8_t { Start,
                                  SpaceEvenly,
                                  SpaceAround,
                                  SpaceBetween };
+
+enum class GridAlign : uint8_t { Start,
+                                 Center,
+                                 End,
+                                 Stretch,
+                                 SpaceEvenly,
+                                 SpaceAround,
+                                 SpaceBetween };
+
+// Descriptor arrays end with grid_template_last, as in LVGL lv_grid.h.
+// Track values are pixels, grid_content or grid_fr(1..99); percentages are invalid.
+
+constexpr int32_t grid_content = ((1 << 29) - 1) - 101;
+constexpr int32_t grid_template_last = (1 << 29) - 1;
+constexpr int32_t grid_fr(uint8_t weight) noexcept {
+    return grid_template_last - 100 + weight;
+}
 
 enum class StyleValueType : uint8_t {
     Invalid,

@@ -35,7 +35,7 @@ bool Object::set_height(int32_t value) noexcept {
 }
 
 bool Object::set_layout(Layout layout) noexcept {
-    if (layout != Layout::None && layout != Layout::Flex)
+    if (layout != Layout::None && layout != Layout::Flex && layout != Layout::Grid)
         return false;
     return set_local_style(StyleProperty::Layout, int32_t(layout));
 }
@@ -192,7 +192,7 @@ bool Object::layout_pass(bool &changed) noexcept {
 
     const int32_t layout = style_value(StyleProperty::Layout).number;
 
-    if (layout < 0 || layout > int32_t(Layout::Flex))
+    if (layout < 0 || layout > int32_t(Layout::Grid))
         return false;
 
     int32_t dimensions[2] = { width(), height() };
@@ -201,7 +201,7 @@ bool Object::layout_pass(bool &changed) noexcept {
         const bool horizontal = axis == 0;
         bool      &dependent = horizontal ? width_percent_ : height_percent_;
 
-        if (flex_managed(horizontal)) {
+        if (flex_managed(horizontal) || grid_managed(horizontal)) {
             dependent = false;
             continue;
         }
@@ -234,7 +234,7 @@ bool Object::layout_pass(bool &changed) noexcept {
     }
 
     const bool positioned = parent_ && !hidden_ && !ignore_layout_ &&
-                            parent_->style_value(StyleProperty::Layout).number == int32_t(Layout::Flex);
+                            (parent_->style_value(StyleProperty::Layout).number == int32_t(Layout::Flex) || grid_item());
 
     if (!positioned) {
         StyleValue    value;
@@ -255,6 +255,8 @@ bool Object::layout_pass(bool &changed) noexcept {
             changed = true;
         }
     }
+    if (layout == int32_t(Layout::Grid))
+        return layout_grid(changed);
     return layout != int32_t(Layout::Flex) || layout_flex(changed);
 }
 

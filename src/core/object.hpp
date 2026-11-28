@@ -73,7 +73,7 @@ class Object {
     bool move_before(Object *sibling) noexcept;
 
     // Pixel baseline geometry, applied immediately; style X/Y/Width/Height and
-    // Flex may override it at update_layout(). Old/new areas are invalidated.
+    // Layout may override it at update_layout(). Old/new areas are invalidated.
     // New objects have size 0x0 and relative position (0, 0).
     // False leaves the whole tree unchanged: invalid size/position or any
     // descendant would exceed coord_min..coord_max. Zero sizes are allowed.
@@ -106,6 +106,20 @@ class Object {
 
     // Configure FlexMainPlace/CrossPlace/TrackPlace via set_local_style/Style.
     // Cross alignment accepts Start/End/Center only.
+
+    // Borrowed, nonempty sentinel-terminated arrays must outlive every style use.
+    // Direct array mutations require invalidate(). No copies or ownership transfer.
+    // Compound setters apply properties in order: allocation failure can leave
+    // earlier properties set, as with set_flex_flow; callers may retry.
+
+    bool set_grid_template(const int32_t *columns, const int32_t *rows) noexcept;
+    bool set_grid_cell(GridAlign x_align, int32_t column, int32_t column_span, GridAlign y_align, int32_t row, int32_t row_span) noexcept;
+
+    // Track alignment via GridColumnAlign/GridRowAlign: all except Stretch.
+    // Cell alignment: Start/Center/End/Stretch. Zero span excludes positioning.
+    // As in LVGL Grid, Stretch overrides the axis size, including min/max limits.
+    // Track CONTENT measures current single-span children (without their margins).
+    // Cyclic CONTENT/stretch/percentage dependencies can fail to converge.
 
     int32_t content_width() const noexcept;
     int32_t content_height() const noexcept;
@@ -269,6 +283,9 @@ class Object {
     bool    apply_size(int32_t width, int32_t height) noexcept;
     bool    layout_pass(bool &changed) noexcept;
     bool    layout_flex(bool &changed) noexcept;
+    bool    layout_grid(bool &changed) noexcept;
+    bool    grid_item() const noexcept;
+    bool    grid_managed(bool horizontal) const noexcept;
     bool    layout_length(int32_t value, bool horizontal, int32_t &result) const noexcept;
     bool    layout_content(bool horizontal, int32_t &result) const noexcept;
     int32_t dimension_spec(bool horizontal) const noexcept;

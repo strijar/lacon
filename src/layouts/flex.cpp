@@ -214,7 +214,7 @@ bool Object::layout_flex(bool &changed) noexcept {
 
     const bool    row = (flow & 1) == 0;
     const bool    reverse = (flow & 8) != 0;
-    const bool    wrap = (flow & 4) && (dimension_spec(row) != size_content || flex_managed(row));
+    const bool    wrap = (flow & 4) && (dimension_spec(row) != size_content || flex_managed(row) || grid_managed(row));
     const int32_t available = row ? content_width() : content_height();
     const int32_t cross_available = row ? content_height() : content_width();
     const int32_t item_gap = number(*this, row ? StyleProperty::PadColumn : StyleProperty::PadRow);
@@ -223,7 +223,7 @@ bool Object::layout_flex(bool &changed) noexcept {
     const int64_t origin_y = int64_t(coords_.y1) + number(*this, StyleProperty::PadTop);
     Object       *first = reverse ? last_child_ : first_child_;
 
-    if (dimension_spec(!row) == size_content && !flex_managed(!row))
+    if (dimension_spec(!row) == size_content && !flex_managed(!row) && !grid_managed(!row))
         track_place = int32_t(FlexAlign::Start);
 
     size_t  tracks = 0;

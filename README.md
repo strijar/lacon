@@ -417,7 +417,7 @@ PYTHONPATH=build-python/python python3 examples/python/overrides.py
 intrinsic sizing Label/Image. Сохранены разбиение на tracks, порядок reverse,
 распределение grow с повторным ограничением min/max, округление и placement.
 Вместо индексов массива используются соседние Object; grow descriptors выделяются
-одним проверяемым массивом на track. Grid, scrolling, RTL, transforms/translate,
+одним проверяемым массивом на track. Grid описан ниже. Scrolling, RTL, transforms/translate,
 Align для свободных объектов и события изменения геометрии в блок не входят.
 
 `set_flex_flow(FlexFlow::Row/Column/RowWrap/ColumnWrap/...Reverse)` включает Flex;
@@ -446,7 +446,7 @@ origin родителя, absolute_position/local_to_absolute сохраняют 
 процентного reference: такой размер даёт false из update_layout. size_content
 учитывает intrinsic размер (Label с Font, Image с источником), детей и padding.
 Процентно-зависимые размеры детей исключаются из расчёта content родителя, как
-в LVGL; wrap отключён вдоль content main axis, кроме оси, управляемой grow.
+в LVGL; wrap отключён вдоль content main axis, кроме оси, управляемой grow или Grid Stretch.
 Обычный Object имеет нулевой intrinsic размер. Для content-sized Label нужен Font.
 
 `update_layout()` обрабатывает целое дерево от корня, children first, повторяя
@@ -495,3 +495,69 @@ SDL_VIDEODRIVER=dummy ./build-sdl/layout /path/to/font.ttf --frames 120
 ```
 
 Следующие блоки перечислены в TODO.md.
+
+
+## Grid
+
+Адаптирован LVGL `src/layouts/grid/lv_grid.c/.h`: расчёт фиксированных/CONTENT/FR
+треков, последовательное распределение FR с округлением остатка, spans и placement.
+Реализация — `src/layouts/grid.cpp`; используются существующие Style и проход Layout,
+без новых полей Object. Два временных массива треков освобождаются RAII, в том числе
+при ошибке. Арифметика промежуточных расчётов расширена до int64_t, индексы и spans
+проверяются до обращения к трекам. Нет subgrid, RTL, translate и layout events.
+
+```cpp
+static constexpr int32_t columns[] = {120, grid_fr(1), grid_fr(2), grid_template_last};
+static constexpr int32_t rows[] = {grid_content, grid_fr(1), grid_template_last};
+// Проверяйте bool-результаты сеттеров и update_layout().
+container.set_grid_template(columns, rows); // Также включает Layout::Grid.
+child.set_grid_cell(GridAlign::Stretch, 1, 2, GridAlign::Center, 0, 1);
+```
+
+Массивы непустые и заканчиваются `grid_template_last`. Размер трека: пиксели
+0..grid_content-1, `grid_content` или `grid_fr(1..99)`; проценты здесь не применяются.
+Как в LVGL, массивы заимствованы: они должны оставаться доступными до последнего
+использования стиля/объекта. Отсутствующий sentinel или висячий указатель нарушает
+контракт. После изменения содержимого массива требуется invalidate(). Для shared
+стилей используются указательные GridColumnDescriptor/GridRowDescriptor; их
+приоритеты и выбор по состояниям обычные. Составной сеттер может при отказе
+аллокации оставить уже установленные свойства — разрешён повтор вызова.
+
+GridColumnAlign/GridRowAlign задают размещение треков: Start, Center, End,
+SpaceEvenly, SpaceAround, SpaceBetween. Spaced-выравнивания заменяют заданный gap,
+единственный трек центрируется; при content-размере контейнера размещение начинается
+с нуля с заданным gap. PadColumn/PadRow и padding работают как в Flex.
+
+GridCellColumnPosition/Span, GridCellRowPosition/Span, GridCellXAlign/YAlign
+описывают ячейку. Индексы с нуля; span по умолчанию 1. В ячейке доступны
+Start/Center/End/Stretch. Stretch, как в LVGL Grid, переопределяет размер оси,
+включая min/max; margins вычитаются, отрицательный результат ограничивается нулём.
+При выходе из Stretch восстанавливается размер из стиля/пиксельного baseline.
+Нулевой span исключает размещение объекта сеткой; hidden/ignore_layout также
+исключены. Ошибочные индексы/span возвращают false из update_layout, сохраняя
+возможность исправления и повтора. Порядок детей и владение не меняются.
+
+CONTENT-трек измеряет текущие размеры только видимых участвующих детей с span=1,
+без margins, как LVGL. Размер контейнера size_content по-прежнему определяется
+границами детей; пустые треки сами по себе его не расширяют. Не создавайте циклическую
+зависимость CONTENT-трека от растянутого ребёнка или процентов: при отсутствии
+стабилизации действует общий предел 64 прохода. Обычные вложенные Grid/Flex
+поддерживаются, включая Flex Wrap внутри растянутой Grid-ячейки.
+
+В Python экспортируются enums, числовые свойства и set_grid_cell. Регистрация
+заимствованных массивов set_grid_template пока не экспортирована: сохранён запрет
+на сырые указатели в Python API. Безопасное представление шаблонов сетки для Python
+не входит в этот блок; новый визуальный пример написан на C++.
+
+```sh
+cmake -S . -B build-sdl -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build build-sdl --target grid
+./build-sdl/grid /path/to/font.ttf
+# Ограниченный запуск без рабочего стола:
+SDL_VIDEODRIVER=dummy ./build-sdl/grid /path/to/font.ttf --frames 120
+```
+
+Пример `examples/grid/main.cpp` использует общий SDL-модуль примеров. Resize меняет
+размер панели; Align cell переключает Start/Center/End/Stretch центральной кнопки;
+Hide/show скрывает и возвращает нижнюю ячейку. Видны CONTENT-строка, FR 1:2 и
+объединение строк/колонок. По умолчанию окно работает до закрытия/Escape.

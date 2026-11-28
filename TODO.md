@@ -20,7 +20,7 @@
 - [x] Python: destroy(), native-delete invalidation, общая запись жизни и проверка аргументов — реализация принята.
 - [x] Python: generated new → MemoryError, shared Style и виртуальные on_event/on_draw для Object/виджетов — реализация принята. Указательные свойства, overrides драйверов и borrowed text/image tasks из Python не входят в текущий блок.
 - [x] Layout + Flex: padding/gaps, row/column, wrap/reverse, alignment/grow, пересчёт дерева, content/percent sizing; визуальные SDL-примеры C++/Python — реализация принята.
-- [ ] Grid — следующий отдельный блок после Layout + Flex.
+- [x] Grid: fixed/CONTENT/FR tracks, spans, alignment/Stretch, shared/local styles и визуальный SDL-пример C++ — реализация принята; subgrid/RTL и Python-владение шаблонами не входят в блок.
 - [ ] Scrolling — после Grid.
 - [ ] Draw: скруглённые прямоугольники и границы — после scrolling.
 - [ ] Slider — после расширения Draw.
