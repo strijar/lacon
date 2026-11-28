@@ -146,10 +146,21 @@ class Object {
         return hidden_;
     }
 
+    // Input hit-test eligibility. Plain Objects are clickable, Labels are not.
+    // Does not hide the object or exclude its children from hit testing.
+    void set_clickable(bool clickable) noexcept {
+        clickable_ = clickable;
+    }
+
+    bool clickable() const noexcept {
+        return clickable_;
+    }
+
     Display *display() const noexcept; // Borrowed, found through the root.
 
   protected:
-    // Производный класс явно вызывает базовый метод, если это необходимо.
+    // Derived overrides call Object::on_event to retain Pressed/Released/PressLost
+    // state changes before application callbacks. Other state bits are preserved.
     virtual void on_event(Event &event) noexcept;
 
     // Main drawing before children. Default draws flat Main BgColor/BgOpacity.
@@ -196,6 +207,7 @@ class Object {
     State       state_ = State::Default;
     Display    *display_ = nullptr; // Set only on the attached root.
     bool        hidden_ = false;
+    bool        clickable_ = true;
 };
 
 } // namespace lacon

@@ -23,6 +23,7 @@ namespace lacon {
 
 Label::Label(Object *parent) noexcept
     : Object(parent) {
+    set_clickable(false);
 }
 
 Label::~Label() noexcept {

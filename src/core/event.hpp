@@ -8,7 +8,11 @@ namespace lacon {
 class Object;
 
 enum class EventCode : uint32_t {
+    Pressed = 1,
+    Pressing = 2,
+    PressLost = 3,
     Clicked = 10, // LVGL LV_EVENT_CLICKED: release without scrolling.
+    Released = 11,
     User = 0x10000
 };
 

@@ -23,6 +23,8 @@ add_library(lacon STATIC
     src/draw/draw_label.cpp
     src/font/font.cpp
     src/widgets/label.cpp
+    src/widgets/button.cpp
+    src/input/pointer_input.cpp
 )
 target_link_libraries(lacon PUBLIC Freetype::Freetype)
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -61,13 +63,21 @@ option(LACON_BUILD_SDL_EXAMPLE "Build the SDL2 window driver and example" OFF)
 if(LACON_BUILD_SDL_EXAMPLE)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2>=2.0.5)
-    add_library(lacon_sdl STATIC src/drivers/sdl_window.cpp)
+    add_library(lacon_sdl STATIC
+        src/drivers/sdl_window.cpp
+        src/drivers/sdl_pointer_input.cpp
+        src/drivers/sdl_event_loop.cpp
+    )
     target_link_libraries(lacon_sdl PUBLIC lacon PkgConfig::SDL2)
     target_compile_options(lacon_sdl PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(sdl_example examples/sdl/main.cpp)
     target_link_libraries(sdl_example PRIVATE lacon_sdl)
     target_compile_options(sdl_example PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(button examples/button/main.cpp)
+    target_link_libraries(button PRIVATE lacon_sdl)
+    target_compile_options(button PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 add_executable(label examples/label/main.cpp)

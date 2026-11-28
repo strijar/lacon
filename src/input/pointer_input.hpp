@@ -1,0 +1,80 @@
+// LVGL pointer processing adaptation; provenance and MIT notice: pointer_input.cpp.
+#ifndef LACON_INPUT_POINTER_INPUT_HPP
+#define LACON_INPUT_POINTER_INPUT_HPP
+
+#include "core/area.hpp"
+#include "core/event.hpp"
+
+namespace lacon {
+
+class Object;
+class Display;
+
+// One event-driven pointer per Display; no timer, queue or read-callback adapter.
+// Drivers supply absolute display coordinates and the primary button state.
+// Display must outlive this device. No allocations. One thread.
+
+class PointerInput {
+  public:
+    explicit PointerInput(Display &display) noexcept;
+    ~PointerInput() noexcept;
+    PointerInput(const PointerInput &) = delete;
+    PointerInput &operator=(const PointerInput &) = delete;
+    PointerInput(PointerInput &&) = delete;
+    PointerInput &operator=(PointerInput &&) = delete;
+
+    // False if Display is invalid or already has a PointerInput.
+
+    bool valid() const noexcept {
+        return display_ != nullptr;
+    }
+
+    Point point() const noexcept {
+        return point_;
+    }
+
+    bool pressed() const noexcept {
+        return down_;
+    }
+
+    // False on invalid device/coordinates or recursive update of this device;
+    // otherwise true, including cancellation caused by target destruction.
+    // Each down sample sends Pressing. A fresh down sends Pressed first.
+    // Release sends Released then Clicked only for the original, eligible press.
+    // Sliding off sends PressLost; sliding back while held does not create a click.
+    // Disabled objects occlude lower siblings but cannot receive Pressed/Clicked.
+    // Visibility, geometry and eligibility are rechecked on every input sample.
+    // Event::param() is this PointerInput, borrowed for the callback duration.
+    // Object/ancestor deletion is allowed. Do not destroy the device, Display or
+    // driver during update/cancel. Nested Object events remain fully supported.
+
+    bool update(Point point, bool pressed) noexcept;
+
+    // Window leave/focus loss/application cancellation: PressLost, never Clicked.
+    // May be called from a callback; aborts the current sample and waits for release.
+
+    void cancel() noexcept;
+
+  private:
+    friend class Object;
+    static void          object_deleted(Object *object) noexcept;
+    static PointerInput *head_;
+    static Object       *search(Object &object, Point point) noexcept;
+    Object              *hit() const noexcept;
+    bool                 send(EventCode code) noexcept;
+    void                 press(bool was_down) noexcept;
+    void                 release() noexcept;
+
+    Display      *display_ = nullptr;
+    PointerInput *next_ = nullptr;
+    Object       *active_ = nullptr;
+    Point         point_;
+    bool          down_ = false;
+    bool          click_eligible_ = false;
+    bool          wait_release_ = false;
+    bool          processing_ = false;
+    bool          reset_query_ = false;
+};
+
+} // namespace lacon
+#endif

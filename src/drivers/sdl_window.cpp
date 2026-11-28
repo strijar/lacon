@@ -1,6 +1,6 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * src/drivers/sdl/lv_sdl_sw.c (texture upload/presentation/resource cleanup),
- * lv_sdl_window.c (window creation/event polling). */
+ * lv_sdl_window.c (window creation/lifecycle). */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -94,20 +94,11 @@ bool SdlWindow::present() noexcept {
     return true;
 }
 
-bool SdlWindow::poll() noexcept {
-    if (!valid() || closed_)
-        return false;
-
-    SDL_Event event;
-
-    while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_QUIT ||
-            (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) ||
-            (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
-            closed_ = true;
-    }
-
-    return !closed_;
+void SdlWindow::handle_event(const SDL_Event &event) noexcept {
+    if (event.type == SDL_QUIT ||
+        (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) ||
+        (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
+        closed_ = true;
 }
 
 } // namespace lacon

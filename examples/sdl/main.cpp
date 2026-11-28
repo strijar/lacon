@@ -1,4 +1,5 @@
 #include "drivers/sdl_window.hpp"
+#include "drivers/sdl_event_loop.hpp"
 #include "display/display.hpp"
 #include "core/object.hpp"
 #include "widgets/label.hpp"
@@ -118,10 +119,14 @@ int main(int argc, char **argv) {
     int32_t  x = 48;
     int32_t  direction = 4;
 
-    if (!display.valid())
+    SdlEventLoop sdl_events(window); // Window lifecycle only; no mouse driver needed.
+
+    if (!display.valid() || !sdl_events.valid())
         return 1;
 
-    while (window.poll()) {
+    EventLoop &events = sdl_events;
+
+    while (events.poll()) {
         if (!display.refresh() || !window.present()) {
             std::fprintf(stderr, "Display/SDL output failed: %s\n", SDL_GetError());
             return 1;

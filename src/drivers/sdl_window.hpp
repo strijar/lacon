@@ -7,8 +7,11 @@
 struct SDL_Window;
 struct SDL_Renderer;
 struct SDL_Texture;
+union SDL_Event;
 
 namespace lacon {
+
+class SdlEventLoop;
 
 // Optional SDL2 presentation backend, separate from the lacon core target.
 // One fixed-size window, main thread. Owns SDL window/renderer/texture and one
@@ -36,12 +39,15 @@ class SdlWindow : public DisplayOutput {
     bool flush(const Area &area, const DrawBuffer &buffer) noexcept override;
     bool present() noexcept; // Copies completed texture, without alpha blending.
 
-    // Drains SDL events. false on quit, close or Escape. Re-presenting the texture
-    // handles expose events. This initial driver does not route input to Objects.
-
-    bool poll() noexcept;
+    bool closed() const noexcept {
+        return closed_;
+    }
 
   private:
+    friend class SdlEventLoop;
+    // Window lifecycle only; the event loop filters window IDs before dispatch.
+    void handle_event(const SDL_Event &event) noexcept;
+
     SDL_Window   *window_ = nullptr;
     SDL_Renderer *renderer_ = nullptr;
     SDL_Texture  *texture_ = nullptr;

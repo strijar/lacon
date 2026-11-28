@@ -13,7 +13,7 @@
 - `lvgl/` — оригинальная LVGL, подключаемая разработчиком; только для чтения.
 - `src/` — исключительно исходники Lacon.
 - `examples/` — небольшие самостоятельные примеры публичного C++ API.
-- `CMakeLists.txt` — простая сборка библиотеки и примеров Object, Event, Foundation, Style, DrawBuffer, Draw, Display и Label/FreeType; команды и зависимости — в STATUS.md.
+- `CMakeLists.txt` — простая сборка библиотеки и примеров Object, Event, Foundation, Style, DrawBuffer, Draw, Display, Label/FreeType и Button/pointer input; команды и зависимости — в STATUS.md.
 
 Каталоги и файлы создаются только по мере необходимости. Сборка Lacon не должна зависеть от дерева LVGL. Правила работы — AGENTS.md, функциональный ориентир — REQUIREMENTS.md, порядок разработки — TODO.md, текущее состояние — STATUS.md.
 
@@ -31,7 +31,7 @@ cmake --build "$lacon_build_dir"
 "$lacon_build_dir/sdl_example"
 ```
 
-Окно 640×360 показывает сетку, движущийся прямоугольник и полупрозрачное перекрытие. Закрытие — Escape или крестик окна. Без оконной системы: `SDL_VIDEODRIVER=dummy "$lacon_build_dir/sdl_example" --frames 120`. Это конечный прогон вывода, а не визуальная проверка окна. Подсистема ввода и библиотечные таймеры ещё не реализованы.
+Окно 640×360 показывает сетку, движущийся прямоугольник и полупрозрачное перекрытие. Закрытие — Escape или крестик окна. Без оконной системы: `SDL_VIDEODRIVER=dummy "$lacon_build_dir/sdl_example" --frames 120`. Это конечный прогон вывода, а не визуальная проверка окна. Минимальный ввод мышью используется в примере Button ниже; библиотечные таймеры ещё не реализованы.
 
 ## Обработчики событий
 
@@ -98,3 +98,95 @@ SDL_VIDEODRIVER=dummy "$lacon_build_dir/sdl_example" --font "$font_path" --frame
 FreeType может выделять память при создании Font, измерении и растеризации;
 ошибки возвращаются через `valid()`/`bool`. Текст и Font в прямом `Layer::text()`
 заимствованы до завершения render/discard; менять или уничтожать их раньше нельзя.
+
+## Button и pointer input
+
+`Button` — кликабельный `Object`; дочерний `Label`, геометрия и стили
+Default/Pressed/Disabled задаются приложением. Label по умолчанию не кликабелен:
+нажатие на его текст получает кнопка. Обычный Object кликабелен; для пассивного
+контейнера можно вызвать `set_clickable(false)`.
+
+`PointerInput input(display)` связывает один указатель с Display без аллокаций.
+Проверяйте `valid()`: второй PointerInput для того же Display отклоняется.
+Драйвер передаёт абсолютную позицию и состояние основной кнопки через
+`input.update(point, pressed)`. SDL-драйвер SdlPointerInput содержит PointerInput
+и передаёт ему данные мыши из единого SdlEventLoop.
+Поиск цели учитывает порядок детей, границы предков, hidden и clickable;
+Disabled-объект блокирует нижние объекты, но не получает Pressed/Clicked.
+Disabled родителя не распространяется автоматически на детей.
+
+Новый press отправляет `Pressed`, затем `Pressing`; следующие down-данные —
+`Pressing`. Отпускание над исходной доступной целью отправляет `Released`, затем
+`Clicked`. Выход с цели даёт `PressLost`; возвращение с зажатой кнопкой не создаёт
+нового клика. Базовый `Object::on_event` обновляет State::Pressed до прикладных
+обработчиков; переопределения должны вызывать базовый метод. `Event::stop()`
+останавливает только текущее событие; для отмены последовательности есть
+`PointerInput::cancel()`. `Event::param()` содержит заимствованный PointerInput*.
+
+Удаление цели/предка, включая вложенный callback, сбрасывает ссылку устройства
+и блокирует новые нажатия до отпускания. Сброс работает и вне диспетчеризации.
+`cancel()` также отправляет PressLost без Clicked и ждёт отпускания; SDL вызывает
+его при выходе мыши из окна, потере фокуса и закрытии. Повторный update того же
+устройства из callback отклоняется, вложенные Object events разрешены.
+
+Display должен пережить PointerInput. Внутри update/cancel/poll нельзя уничтожать
+сам PointerInput, SDL-драйвер ввода, цикл событий, Display или SDL-окно. Владение деревом Object не изменилось.
+Это один поток и один указатель на Display; пока нет hover, клавиатуры/encoder,
+focus groups, long-press, scrolling, жестов, press-lock и toggle-кнопок.
+
+Пример создаётся с `LACON_BUILD_SDL_EXAMPLE=ON`:
+
+```sh
+"$lacon_build_dir/button" "$font_path"
+# Конечный прогон отображения без оконной системы:
+SDL_VIDEODRIVER=dummy "$lacon_build_dir/button" "$font_path" --frames 120
+```
+
+В окне — Click со счётчиком, Reset и Disabled. Цвет нажатой кнопки задаётся
+селектором State::Pressed. Пример не подаёт входные данные вручную: библиотечный
+`SdlEventLoop::poll()` читает очередь SDL, `SdlPointerInput` переводит данные мыши,
+а `PointerInput` выполняет поиск цели, обработку состояний и отправку событий. `--frames` только ограничивает число
+кадров; headless-прогон не заменяет интерактивную проверку мыши.
+
+## Разделение SDL-вывода и ввода
+
+- `SdlWindow : DisplayOutput` владеет окном, renderer и texture; выполняет flush/present
+  и хранит состояние закрытия. Метода poll и обработки мыши в нём нет.
+- `SdlPointerInput` владеет состоянием PointerInput, связанным с Display; обрабатывает
+  мышь и отмену нажатия, но не читает очередь SDL.
+- `EventLoop` — независимый от платформы интерфейс `bool poll() noexcept`.
+- `SdlEventLoop : EventLoop` единолично читает очередь и направляет события окну и необязательному
+  драйверу мыши. Второй живой цикл и рекурсивный poll отклоняются.
+
+```cpp
+SdlWindow window("Lacon", 640, 240);
+Display display(root, buffer, window);
+SdlPointerInput mouse(display);
+SdlEventLoop sdl_events(window, &mouse);
+// Проверить valid() у созданных объектов.
+EventLoop &events = sdl_events;
+while (events.poll()) {
+    if (!display.refresh() || !window.present()) break;
+}
+```
+
+Без мыши достаточно `SdlEventLoop events(window)`. Указатели в цикле заимствованы:
+окно и ввод должны пережить цикл, Display — ввод, окно — Display. Ввод относится
+к Display, выводимому в это окно. Backend пока поддерживает одно окно; события
+чужих окон и неподдержанных устройств игнорируются. Не читать SDL_PollEvent
+параллельно с SdlEventLoop. Закрытие/quit/Escape отменяют ввод и завершают poll.
+
+Для этого разделения использована композиция: общий poll принадлежит очереди,
+а вывод и ввод остаются самостоятельными компонентами. Множественное наследование
+допускается правилами проекта при обоснованном упрощении дизайна.
+
+`EventLoop` объявлен в `core/event_loop.hpp` и не зависит от SDL. `poll()` обрабатывает
+доступные события без ожидания новых: true разрешает продолжить цикл даже при
+пустой очереди, false означает завершение/ошибку. Refresh, present и темп кадров
+остаются явными операциями приложения.
+
+Первоисточник разделения — LVGL `src/drivers/sdl/lv_sdl_window.c`
+(`sdl_event_handler`, единая очередь), `lv_sdl_mouse.c` и `src/indev/lv_indev.c`
+(`lv_indev_read`). В самой LVGL SDL pump запускается таймером через
+`lv_timer_handler`; класса EventLoop там нет. Интерфейс Lacon — согласованная
+минимальная C++ адаптация этой границы, без переноса планировщика таймеров.

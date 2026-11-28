@@ -1,6 +1,7 @@
 /*
  * Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
- * src/misc/lv_event.c, src/misc/lv_event_private.h and src/core/lv_obj_event.c.
+ * src/misc/lv_event.c, src/misc/lv_event_private.h, src/core/lv_obj_event.c
+ * and src/core/lv_obj.c (pointer event state transitions).
  * Preserves the active event chain, deletion marks, traversal bounds and
  * deferred handler cleanup. Uses native C++ dispatch and stable list storage.
  *
@@ -280,7 +281,13 @@ bool Object::send_event(EventCode code, void *param) noexcept {
     return !event.deleted_;
 }
 
-void Object::on_event(Event &) noexcept {
+// State transitions from LVGL src/core/lv_obj.c: precede application callbacks.
+void Object::on_event(Event &event) noexcept {
+    if (event.code() == EventCode::Pressed && (state() & State::Disabled) == State::Default) {
+        set_state(state() | State::Pressed);
+    } else if (event.code() == EventCode::Released || event.code() == EventCode::PressLost) {
+        set_state(State(uint16_t(state()) & ~uint16_t(State::Pressed)));
+    }
 }
 
 } // namespace lacon

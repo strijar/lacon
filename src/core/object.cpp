@@ -1,6 +1,7 @@
 /* Geometry adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * src/core/lv_obj_pos.c (move_to, move_children_by, refr_size, get_x/y),
- * src/core/lv_obj.c (initial empty coordinates). */
+ * src/core/lv_obj.c (initial empty coordinates),
+ * src/core/lv_obj_tree.c (reset input references on destruction). */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -13,6 +14,7 @@
  */
 
 #include "object.hpp"
+#include "input/pointer_input.hpp"
 #include "display/display.hpp"
 
 namespace lacon {
@@ -35,6 +37,7 @@ Object::Object(Object *parent) noexcept
 }
 
 Object::~Object() noexcept {
+    PointerInput::object_deleted(this);
     invalidate();
     if (display_)
         display_->detach_root();

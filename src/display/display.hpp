@@ -49,6 +49,7 @@ class Display {
 
   private:
     friend class Object;
+    friend class PointerInput;
 
     void detach_root() noexcept;
     bool draw_tree(const Object &object, Layer &layer, const Area &clip) noexcept;
