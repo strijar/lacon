@@ -94,3 +94,33 @@ target_compile_options(image PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(png examples/png/main.cpp)
 target_link_libraries(png PRIVATE lacon)
 target_compile_options(png PRIVATE -Wall -Wextra -Wpedantic)
+
+option(LACON_BUILD_PYTHON "Build the experimental header-generated Python subset" OFF)
+if(LACON_BUILD_PYTHON)
+    if(CMAKE_VERSION VERSION_LESS 3.18)
+        message(FATAL_ERROR "LACON_BUILD_PYTHON requires CMake >= 3.18")
+    endif()
+    find_package(SWIG 4.1 REQUIRED)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module)
+    include(UseSWIG)
+    set_target_properties(lacon PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    set(CMAKE_SWIG_OUTDIR "${CMAKE_CURRENT_BINARY_DIR}/python")
+    set_source_files_properties(src/python/lacon.i PROPERTIES
+        CPLUSPLUS ON USE_SWIG_DEPENDENCIES TRUE)
+    set_property(SOURCE src/python/lacon.i APPEND PROPERTY SWIG_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/python/runtime.py")
+    swig_add_library(lacon_python TYPE MODULE LANGUAGE python SOURCES src/python/lacon.i src/python/binding.cpp)
+    set_property(TARGET lacon_python PROPERTY SWIG_USE_TARGET_INCLUDE_DIRECTORIES TRUE)
+    target_include_directories(lacon_python PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(lacon_python PRIVATE lacon Python3::Module)
+    if(LACON_BUILD_SDL_EXAMPLE)
+        set_target_properties(lacon_sdl PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        target_link_libraries(lacon_python PRIVATE lacon_sdl)
+        target_compile_definitions(lacon_python PRIVATE LACON_PYTHON_SDL)
+        set_property(TARGET lacon_python PROPERTY SWIG_COMPILE_DEFINITIONS LACON_PYTHON_SDL)
+    endif()
+    set_target_properties(lacon_python PROPERTIES
+        OUTPUT_NAME lacon
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SWIG_OUTDIR}"
+    )
+endif()

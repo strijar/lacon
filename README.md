@@ -247,3 +247,85 @@ cmake --build "$lacon_build_dir" -j2
 Пример декодирует PNG, рисует его существующим Image на чёрном фоне и по желанию
 сохраняет результат в PPM. Трансформации и recolor отмечены в TODO как будущая
 работа; в этом блоке они не реализованы.
+
+## Python и пример Button (SWIG)
+
+Опциональный `LACON_BUILD_PYTHON=ON` создаёт `lacon.py` / `_lacon.so` в
+подкаталоге `python` сборки. Требуются CMake >= 3.18, SWIG >= 4.1 и Python 3
+с development headers той же версии, что выбранный интерпретатор. Используются
+Development.Module / Python3::Module. Обычная C++ сборка не требует Python/SWIG;
+сгенерированные файлы не сохраняются в исходниках.
+
+Для Python-аналога примера Button включите также существующую SDL-опцию:
+
+```sh
+cmake -S . -B "$lacon_build_dir" -DLACON_BUILD_PYTHON=ON \
+    -DLACON_BUILD_SDL_EXAMPLE=ON \
+    -DPython3_EXECUTABLE="$(command -v python3)"
+cmake --build "$lacon_build_dir" -j2
+PYTHONPATH="$lacon_build_dir/python" python3 examples/python/main.py
+PYTHONPATH="$lacon_build_dir/python" python3 examples/python/button.py "$font_path"
+# Конечный запуск без оконной системы:
+SDL_VIDEODRIVER=dummy PYTHONPATH="$lacon_build_dir/python" \
+    python3 examples/python/button.py "$font_path" --frames 120
+```
+
+`button.py` создаёт окно 640×240: Click с PNG и счётчиком, Reset, Disabled,
+дочерние Label/Image, стили состояний и обработчики — методы Python-класса Window.
+PNG встроен в пример, шрифт задаётся аргументом. Ввод обрабатывает нативная цепочка
+SdlEventLoop → SdlPointerInput → PointerInput → Button; Python вызывает
+poll/refresh/present. Для освобождения Display и SDL используются вложенные `with`.
+
+Методы генерируются из публичных C++ заголовков; `src/python/runtime.py` содержит
+общие правила владения и привязку callbacks, `binding.cpp/.hpp` — небольшой
+Python C API мост. Ядро и графические алгоритмы не изменены. Экспортированы
+геометрия, цвета, состояния/селекторы и числовые/цветовые local styles, Font,
+Label, Button, Image, DrawBuffer, PNG, Display и при включении SDL — его драйверы.
+Enum представлены константами SWIG: `EventCode_Clicked`, `State_Pressed`,
+`StyleProperty_BgColor` и т. п. Шрифт задаётся через `Label.set_font()`;
+указательные значения стилей, shared Style и виртуальные Python-overrides пока
+не экспортируются.
+
+Владение и ограничения:
+
+- Корень дерева принадлежит Python, native-дети — родителю C++. Обёртки детей
+  и результаты обхода удерживают корень. `del child` не удаляет native-ребёнка.
+  Общая политика основана на [правилах SWIG](https://www.swig.org/Doc4.1/Python.html).
+- Font и PNG/DrawBuffer, назначенные Label/Image, удерживаются до уничтожения
+  всего дерева, даже после замены ресурса. Display удерживает root/buffer/output,
+  ввод — Display, цикл — window/input. `close()` и выход из `with` уничтожают
+  ресурс до освобождения его зависимостей; живые заимствователи блокируют close.
+  Повторное использование закрытого ресурса вызывает ReferenceError.
+- Изменение layout DrawBuffer (allocate/reset/reshape) запрещено, пока он
+  заимствован. `pixels()` возвращает копию bytes со stride, без доступа к сырому
+  указателю. `decode_png(bytes)` и `load_png(path)` возвращают Python-owned буфер.
+- `add_event_handler(code, callable)` / `remove_event_handler(code, callable)`
+  принимают функции, лямбды и bound methods; callback получает Event. Повторная
+  регистрация возвращает False. Python-корень удерживает callable до отписки или
+  уничтожения дерева. Нет скрытой C++ strong-ссылки, мешающей Python GC.
+- Event предоставляет code/target/stop/stopped только в течение callback; после
+  возврата методы вызывают ReferenceError. Используется проверяемая
+  [Python capsule](https://docs.python.org/3/c-api/capsule.html) вокруг стекового
+  Event. Порядок, stop, изменение списка и вложенная диспетчеризация остаются
+  в существующем механизме Lacon/LVGL. `send_event(code)` не принимает void* param.
+- Исключение Python останавливает событие и возвращается из send_event/poll в
+  Python с исходным traceback. До возврата ошибочного poll новые Python callbacks
+  не вызываются. C++ исключения и GIL release не используются; весь GUI API
+  выполняется на главном Python-потоке. Активный ресурс нельзя закрывать из callback.
+
+Низкоуровневые `_lacon`, `_python_*`, `this`, `thisown`, `_tree_owner` и
+`__swig_destroy__` — служебные детали; не изменяйте и не вызывайте их вручную.
+Произвольное удаление native-Object вне Python-владельца не поддерживается,
+соответствующего API в модуле нет. Не передавайте дерево коду C++, который может
+его удалить. Инвалидирование ссылок при таком удалении требует отдельного блока.
+
+SWIG 4.1 не разбирает `template <auto ...>`: только для парсера auto заменён на
+int в Object, шаблоны исключены из привязок и не инстанцируются. C++ компилятор
+читает исходный заголовок. Стандартный generated code использует throwing new:
+ошибки этих аллокаций пока не переводятся в MemoryError и могут завершить процесс.
+Ядро и модуль сохраняют -fno-exceptions/-fno-rtti; это ограничение прототипа.
+
+Если CMake нашёл Python 3.11, но не Python3_INCLUDE_DIRS, установите development
+пакет этой версии или явно выберите полный комплект через Python3_EXECUTABLE.
+Удалять build не нужно. Запускайте модуль тем же интерпретатором, которым он
+собран: расширения Python 3.6 и 3.11 несовместимы.

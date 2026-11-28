@@ -15,7 +15,9 @@
 - [x] Image из памяти: borrowed DrawBuffer, RGB888/XRGB8888/ARGB8888, native-size center, clipping, opacity, draw task и software renderer — реализация принята. PNG/файлы и трансформации не входят в блок.
 - [x] PNG из файла и памяти через libpng в owned DrawBuffer, PNG-значок в примере Button — реализация принята.
 - [ ] Image: трансформации и recolor — отложены до отдельного задания.
-- [ ] Малый эксперимент с автоматической генерацией Python API до массового переноса виджетов.
+- [x] Первый эксперимент Python/SWIG: генерация из заголовков, Object/Button/Label, геометрия, UTF-8, Python-наследование и удержание дерева — принят.
+- [x] Python Button: SDL-окно/мышь, local styles, Font/PNG, Python callbacks, stop/вложенность/исключения, удержание ресурсов — реализация принята.
+- [ ] Python: native-delete invalidation, ошибки generated new/MemoryError, shared Style и виртуальные overrides — отдельные согласованные блоки.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 
 ## Первое задание (только после явного разрешения)
