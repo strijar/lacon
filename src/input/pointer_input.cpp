@@ -1,7 +1,8 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * src/indev/lv_indev.c (search, press/release, reset query, wait release),
  * src/core/lv_obj_tree.c (reset input references on object deletion).
- * Event-driven pointer only, without hover, scrolling, focus groups or timers. */
+ * src/indev/lv_indev_scroll.c (threshold, axis selection, ancestor capture).
+ * Event-driven pointer only, without hover, inertia, elastic scroll or timers. */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -48,6 +49,8 @@ PointerInput::~PointerInput() noexcept {
 
     if (active_)
         clear_pressed(*active_);
+    if (scroll_object_)
+        scroll_object_->set_state(State(uint16_t(scroll_object_->state()) & ~uint16_t(State::Scrolled)));
 
     PointerInput **link = &head_;
 
@@ -60,10 +63,16 @@ PointerInput::~PointerInput() noexcept {
 
 void PointerInput::object_deleted(Object *object) noexcept {
     for (PointerInput *input = head_; input; input = input->next_) {
-        if (input->active_ != object)
+        if (input->active_ != object && input->scroll_object_ != object)
             continue;
+        // No callbacks from destruction; remove surviving pressed/scrolled states.
 
+        if (input->active_ && input->active_ != object)
+            clear_pressed(*input->active_);
+        if (input->scroll_object_ && input->scroll_object_ != object)
+            input->scroll_object_->set_state(State(uint16_t(input->scroll_object_->state()) & ~uint16_t(State::Scrolled)));
         input->active_ = nullptr;
+        input->scroll_object_ = nullptr;
         input->click_eligible_ = false;
         input->reset_query_ = true;
         input->wait_release_ = input->down_;
@@ -139,6 +148,7 @@ void PointerInput::press(bool was_down) noexcept {
         // Search again instead of retaining an unprotected candidate pointer.
 
         active_ = hit();
+        press_origin_ = point_;
         click_eligible_ = !was_down && active_ && enabled(*active_);
         if (click_eligible_ && !send(EventCode::Pressed))
             return;
@@ -162,6 +172,16 @@ void PointerInput::press(bool was_down) noexcept {
 }
 
 void PointerInput::release() noexcept {
+    if (scroll_object_) {
+        if (active_ && enabled(*active_) && !send(EventCode::Released))
+            return;
+        if (active_)
+            clear_pressed(*active_);
+        active_ = nullptr;
+        click_eligible_ = false;
+        finish_scroll();
+        return;
+    }
     if (!active_)
         return;
 
@@ -196,7 +216,8 @@ bool PointerInput::update(Point point, bool pressed) noexcept {
     if (display_->root_ && !display_->root_->update_layout())
         return false;
 
-    const bool was_down = down_;
+    const bool  was_down = down_;
+    const Point delta { point.x - point_.x, point.y - point_.y };
 
     point_ = point;
     down_ = pressed;
@@ -207,7 +228,8 @@ bool PointerInput::update(Point point, bool pressed) noexcept {
         if (!down_)
             wait_release_ = false;
     } else if (down_) {
-        press(was_down);
+        if (!was_down || !drag(delta))
+            press(was_down);
     } else {
         release();
     }
@@ -231,7 +253,139 @@ void PointerInput::cancel() noexcept {
     processing_ = true;
     if (object)
         object->send_event(EventCode::PressLost, this);
+
+    // Keep the registered scroll pointer until after PressLost: that callback
+    // can delete its ancestor; object_deleted then clears it before we use it.
+
+    finish_scroll();
     processing_ = was_processing;
+}
+
+namespace {
+
+bool visible(const Object &object) noexcept {
+    for (const Object *node = &object; node; node = node->parent()) {
+        if (node->hidden())
+            return false;
+    }
+
+    return true;
+}
+
+} // namespace
+
+Object *PointerInput::find_scroll(Object *start, int32_t dx, int32_t dy) const noexcept {
+    const int64_t ax = dx < 0 ? -int64_t(dx) : dx;
+    const int64_t ay = dy < 0 ? -int64_t(dy) : dy;
+    const bool    horizontal = ax > ay;
+    const int32_t delta = horizontal ? dx : dy;
+
+    if (!delta)
+        return nullptr;
+    for (Object *object = start; object; object = object->parent()) {
+        if (!visible(*object) || !enabled(*object))
+            continue;
+
+        const unsigned axis = horizontal ? unsigned(ScrollDirection::Horizontal) : unsigned(ScrollDirection::Vertical);
+
+        if (!(unsigned(object->scroll_direction()) & axis))
+            continue;
+
+        const Size    extent = object->scroll_extent();
+        const int32_t offset = horizontal ? object->scroll_x() : object->scroll_y();
+        const int32_t limit = horizontal ? extent.width : extent.height;
+
+        // LVGL real-match branch, without elastic fallback candidates.
+
+        if ((delta > 0 && offset > 0) || (delta < 0 && offset < limit))
+            return object;
+    }
+
+    return nullptr;
+}
+
+bool PointerInput::drag(Point delta) noexcept {
+    if (!scroll_object_) {
+        if (!active_ || !enabled(*active_) || !visible(*active_))
+            return false;
+
+        const int32_t dx = point_.x - press_origin_.x;
+        const int32_t dy = point_.y - press_origin_.y;
+        const int64_t ax = dx < 0 ? -int64_t(dx) : dx;
+        const int64_t ay = dy < 0 ? -int64_t(dy) : dy;
+
+        if (ax < 10 && ay < 10)
+            return false;
+        scroll_object_ = find_scroll(active_, dx, dy);
+        if (!scroll_object_)
+            return false;
+        scroll_horizontal_ = ax > ay;
+        click_eligible_ = false;
+        clear_pressed(*active_);
+        if (!scroll_object_->send_event(EventCode::ScrollBegin) || reset_query_)
+            return true;
+    }
+    if (!scroll_object_ || reset_query_)
+        return true;
+
+    const unsigned axis = scroll_horizontal_ ? unsigned(ScrollDirection::Horizontal) : unsigned(ScrollDirection::Vertical);
+
+    if (!visible(*scroll_object_) || !enabled(*scroll_object_) ||
+        !(unsigned(scroll_object_->scroll_direction()) & axis) ||
+        (active_ && (!visible(*active_) || !enabled(*active_)))) {
+        cancel();
+        return true;
+    }
+    if (active_ && !send(EventCode::Pressing))
+        return true;
+
+    if (!scroll_object_ || reset_query_)
+        return true;
+
+    if (!visible(*scroll_object_) || !enabled(*scroll_object_) ||
+        !(unsigned(scroll_object_->scroll_direction()) & axis) ||
+        (active_ && (!visible(*active_) || !enabled(*active_)))) {
+        cancel();
+        return true;
+    }
+    if (!scroll_object_->scroll_step(scroll_horizontal_ ? delta.x : 0, scroll_horizontal_ ? 0 : delta.y) && !reset_query_)
+        cancel();
+    return true;
+}
+
+void PointerInput::finish_scroll() noexcept {
+    Object *object = scroll_object_;
+
+    scroll_object_ = nullptr;
+    if (object)
+        object->send_event(EventCode::ScrollEnd);
+}
+
+bool PointerInput::wheel(Point point, int32_t dx, int32_t dy) noexcept {
+    if (!valid() || processing_ || point.x < coord_min || point.x > coord_max ||
+        point.y < coord_min || point.y > coord_max)
+        return false;
+
+    if (down_ || wait_release_)
+        return true;
+
+    if (display_->root_ && !display_->root_->update_layout())
+        return false;
+    point_ = point;
+
+    Object *object = find_scroll(hit(), dx, dy);
+    if (!object)
+        return true;
+
+    const int64_t ax = dx < 0 ? -int64_t(dx) : dx;
+    const int64_t ay = dy < 0 ? -int64_t(dy) : dy;
+
+    processing_ = true;
+
+    const bool result = object->scroll_by(ax > ay ? dx : 0, ax > ay ? 0 : dy);
+
+    processing_ = false;
+    return result;
 }
 
 } // namespace lacon

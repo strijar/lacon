@@ -21,7 +21,7 @@
 - [x] Python: generated new → MemoryError, shared Style и виртуальные on_event/on_draw для Object/виджетов — реализация принята. Указательные свойства, overrides драйверов и borrowed text/image tasks из Python не входят в текущий блок.
 - [x] Layout + Flex: padding/gaps, row/column, wrap/reverse, alignment/grow, пересчёт дерева, content/percent sizing; визуальные SDL-примеры C++/Python — реализация принята.
 - [x] Grid: fixed/CONTENT/FR tracks, spans, alignment/Stretch, shared/local styles и визуальный SDL-пример C++ — реализация принята; subgrid/RTL и Python-владение шаблонами не входят в блок.
-- [ ] Scrolling — после Grid.
+- [x] Scrolling: bounded container offsets, drag/SDL wheel, ancestor selection, scroll events, auto scrollbars, C++/Python SDL-примеры — реализация принята. Inertia/elastic/snap, RTL, scroll-to-view и прокрутка собственного рисунка виджета отложены.
 - [ ] Draw: скруглённые прямоугольники и границы — после scrolling.
 - [ ] Slider — после расширения Draw.
 - [ ] Switch — после Slider.

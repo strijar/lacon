@@ -1,6 +1,7 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * src/drivers/sdl/lv_sdl_mouse.c (event-driven pointer data, leave handling).
- * Retains primary mouse state; no touch, wheel, keyboard or SDL queue ownership. */
+ * Retains primary mouse state; wheel feeds bounded pixel scrolling.
+ * No touch, keyboard or SDL queue ownership. */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -31,6 +32,30 @@ void SdlPointerInput::handle_event(const SDL_Event &event) noexcept {
         cancel();
     } else if ((event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) && event.button.button == SDL_BUTTON_LEFT) {
         if (!pointer_.update({ event.button.x, event.button.y }, event.type == SDL_MOUSEBUTTONDOWN))
+            cancel();
+    } else if (event.type == SDL_MOUSEWHEEL) {
+        Point point;
+
+#if SDL_VERSION_ATLEAST(2, 26, 0)
+        point = { event.wheel.mouseX, event.wheel.mouseY };
+#else
+        int mouse_x, mouse_y;
+
+        SDL_GetMouseState(&mouse_x, &mouse_y);
+        point = { mouse_x, mouse_y };
+#endif
+
+        // Integer wheel ticks: 40 pixels/tick. Respect SDL's flipped direction.
+
+        const int64_t sign = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -40 : 40;
+        const int64_t x = int64_t(event.wheel.x) * sign;
+        const int64_t y = int64_t(event.wheel.y) * sign;
+        const int32_t dx = int32_t(x < coord_min ? coord_min : x > coord_max ? coord_max
+                                                                             : x);
+        const int32_t dy = int32_t(y < coord_min ? coord_min : y > coord_max ? coord_max
+                                                                             : y);
+
+        if (!pointer_.wheel(point, dx, dy))
             cancel();
     } else if (event.type == SDL_MOUSEMOTION) {
         if (!pointer_.update({ event.motion.x, event.motion.y }, (event.motion.state & SDL_BUTTON_LMASK) != 0))

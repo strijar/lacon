@@ -132,7 +132,7 @@ Disabled родителя не распространяется автомати
 Display должен пережить PointerInput. Внутри update/cancel/poll нельзя уничтожать
 сам PointerInput, SDL-драйвер ввода, цикл событий, Display или SDL-окно. Владение деревом Object не изменилось.
 Это один поток и один указатель на Display; пока нет hover, клавиатуры/encoder,
-focus groups, long-press, scrolling, жестов, press-lock и toggle-кнопок.
+focus groups, long-press, жестов, press-lock и toggle-кнопок. Прокрутка описана ниже.
 
 Пример создаётся с `LACON_BUILD_SDL_EXAMPLE=ON`:
 
@@ -417,7 +417,7 @@ PYTHONPATH=build-python/python python3 examples/python/overrides.py
 intrinsic sizing Label/Image. Сохранены разбиение на tracks, порядок reverse,
 распределение grow с повторным ограничением min/max, округление и placement.
 Вместо индексов массива используются соседние Object; grow descriptors выделяются
-одним проверяемым массивом на track. Grid описан ниже. Scrolling, RTL, transforms/translate,
+одним проверяемым массивом на track. Grid и scrolling описаны ниже. RTL, transforms/translate,
 Align для свободных объектов и события изменения геометрии в блок не входят.
 
 `set_flex_flow(FlexFlow::Row/Column/RowWrap/ColumnWrap/...Reverse)` включает Flex;
@@ -561,3 +561,84 @@ SDL_VIDEODRIVER=dummy ./build-sdl/grid /path/to/font.ttf --frames 120
 размер панели; Align cell переключает Start/Center/End/Stretch центральной кнопки;
 Hide/show скрывает и возвращает нижнюю ячейку. Видны CONTENT-строка, FR 1:2 и
 объединение строк/колонок. По умолчанию окно работает до закрытия/Escape.
+
+
+## Прокрутка контейнеров
+
+Адаптированы LVGL `src/core/lv_obj_scroll.c`, `src/core/lv_obj_pos.c`,
+`src/indev/lv_indev_scroll.c` и SDL mouse/window routing. Сохранены расчёт границ
+по детям, bounded scroll, перемещение абсолютных координат поддерева, коррекция
+после уменьшения содержимого, порог/выбор оси и поиск прокручиваемого предка.
+Размер и позиция auto scrollbar вычисляются по алгоритму LVGL с минимумом 10 px.
+
+```cpp
+container.set_scroll_direction(ScrollDirection::Vertical); // Проверять bool.
+container.scroll_to(0, 120);  // Показать содержимое ниже на 120 px.
+container.scroll_by(0, -40);  // Как LVGL: сдвинуть содержимое вверх ещё на 40 px.
+```
+
+`ScrollDirection` — None/Horizontal/Vertical/Both. По умолчанию None, ввод явно
+включается у контейнера. Маска ограничивает ввод/полосы, но не программные scroll_to/
+scroll_by. Offset всегда неотрицателен и ограничен содержимым. `scroll_x/y()` и
+`scroll_extent()` читают текущую геометрию; перед чтением изменённого дерева можно
+вызвать update_layout. Скролл-сеттеры пересчитывают layout автоматически.
+
+Граница содержимого определяется видимыми непосредственными детьми с учётом
+правого/нижнего margin и padding. ignore_layout не исключает ребёнка из scroll
+bounds. Отрицательное содержимое слева/сверху не создаёт дополнительного диапазона.
+`position()` и set_position работают с логическими координатами, не меняющимися
+от прокрутки; absolute_position/area — с текущими экранными. Новые дети создаются
+с учётом offset. Flex/Grid и content sizing сохраняют логическую геометрию.
+
+После удаления/скрытия детей или resize Layout ограничивает прежний offset новым
+диапазоном. Коррекция выполняется без событий: общий проход Layout по-прежнему
+не вызывает прикладные callbacks. Сам объект и его собственное on_draw не
+сдвигаются: это прокрутка **детей контейнера**, не внутреннего текста Label или
+изображения Image. Для таких случаев поместите виджет в контейнер.
+
+Синхронный scroll_to/scroll_by отправляет ScrollBegin → Scroll (если был сдвиг) →
+ScrollEnd; no-op не отправляет событий. param равен nullptr. Базовый on_event
+управляет State::Scrolled. stop() останавливает только текущую цепочку обработчиков,
+не движение. Сеттер возвращает false при ошибке layout/координат, повторном входе
+в незавершённую программную прокрутку или Scroll callback, а также при уничтожении
+источника. ScrollEnd завершает операцию и может начать новую. После ScrollBegin
+геометрия проверяется заново: callback может изменить дерево. Удаление источника
+или предка, в том числе из вложенного события, разрешено; после потенциального
+удаления вызывающий код не должен обращаться к объекту.
+
+PointerInput захватывает ближайшего доступного предка с местом для движения после
+10 px по доминирующей оси (при равенстве — вертикаль). Когда внутренний контейнер
+уже у границы, поиск может выбрать внешний; после захвата цель и ось фиксированы
+до отпускания. Inertia/elastic fallback и передача остатка движения во время
+захваченного drag не реализованы. При начале drag снимается Pressed, Clicked
+подавляется; Pressing продолжается, Released приходит исходной живой доступной
+цели даже вне её области. Cancel/потеря фокуса заканчивают drag; уничтожение
+участника очищает ссылки и состояния без callbacks из деструкторов.
+
+`PointerInput::wheel(point, dx, dy)` принимает пиксельный сдвиг содержимого в той же
+системе знаков, что scroll_by. Колесо игнорируется при удерживаемой кнопке.
+SDL преобразует целые ticks в 40 px, учитывает FLIPPED, выбирает доминирующую ось.
+Для SDL ≥2.26 используется позиция из wheel event, для старых версий —
+SDL_GetMouseState. Дробные precise wheel ticks пока не используются.
+
+Полосы автоматически появляются при ненулевом диапазоне разрешённой оси.
+Задайте у `Part::Scrollbar` Width, BgColor, BgOpacity и нужные PadLeft/Right/Top/Bottom;
+нулевая ширина или opacity скрывает их. Display рисует полосы **после детей** через
+существующие fill tasks с clipping. Полосы пока не интерактивны; режимов On/Active,
+скруглений и отдельного виджета scrollbar нет. Также не входят snap, анимации,
+RTL, floating children, scroll-to-view и прокрутка собственного рисунка виджета.
+
+Новый обычный Object API автоматически экспортируется в Python, включая события
+и проверки времени жизни. C++/Python-примеры показывают вертикальный список,
+вложенный горизонтальный ряд карточек, подавление кликов при drag, Home/End,
+Resize и удаление последней строки с корректировкой offset. Используется общий
+SDL-код примеров; по умолчанию работа до закрытия/Escape.
+
+```sh
+cmake -S . -B build-sdl -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build build-sdl --target scroll
+./build-sdl/scroll /path/to/font.ttf
+PYTHONPATH=build-python/python python3 examples/python/scroll.py /path/to/font.ttf
+# Ограниченный прогон без рабочего стола:
+SDL_VIDEODRIVER=dummy ./build-sdl/scroll /path/to/font.ttf --frames 120
+```

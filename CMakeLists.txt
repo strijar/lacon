@@ -11,6 +11,7 @@ find_package(PNG 1.6 REQUIRED)
 add_library(lacon STATIC
     src/core/object.cpp
     src/core/object_layout.cpp
+    src/core/object_scroll.cpp
     src/layouts/flex.cpp
     src/layouts/grid.cpp
     src/core/event.cpp
@@ -90,6 +91,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(scroll examples/scroll/main.cpp)
+    target_link_libraries(scroll PRIVATE lacon_example_sdl)
+    target_compile_options(scroll PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(grid examples/grid/main.cpp)
     target_link_libraries(grid PRIVATE lacon_example_sdl)

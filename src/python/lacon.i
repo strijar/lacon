@@ -223,6 +223,7 @@ OBJECT_POINTER(lacon::Image)
 %ignore lacon::operator&;
 %rename(None_) lacon::StylePropertyFlag::None;
 %rename(None_) lacon::Layout::None;
+%rename(None_) lacon::ScrollDirection::None;
 %rename(None_) lacon::BorderSide::None;
 %rename(None_) lacon::GradientDirection::None;
 %rename(None_) lacon::TextDecoration::None;

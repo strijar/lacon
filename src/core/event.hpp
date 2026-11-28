@@ -13,6 +13,9 @@ enum class EventCode : uint32_t {
     PressLost = 3,
     Clicked = 10, // LVGL LV_EVENT_CLICKED: release without scrolling.
     Released = 11,
+    ScrollBegin = 12,
+    ScrollEnd = 14,
+    Scroll = 15,
     User = 0x10000
 };
 

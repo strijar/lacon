@@ -290,8 +290,8 @@ bool Object::layout_grid(bool &changed) noexcept {
         if (!place_axis(*child, true, columns, x, w) || !place_axis(*child, false, rows, y, h))
             return false;
 
-        const int64_t absolute_x = int64_t(coords_.x1) + number(*this, StyleProperty::PadLeft) + x;
-        const int64_t absolute_y = int64_t(coords_.y1) + number(*this, StyleProperty::PadTop) + y;
+        const int64_t absolute_x = int64_t(coords_.x1) + number(*this, StyleProperty::PadLeft) - scroll_.x + x;
+        const int64_t absolute_y = int64_t(coords_.y1) + number(*this, StyleProperty::PadTop) - scroll_.y + y;
 
         if (absolute_x < coord_min || absolute_x > coord_max || absolute_y < coord_min || absolute_y > coord_max)
             return false;

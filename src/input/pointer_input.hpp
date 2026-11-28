@@ -41,14 +41,24 @@ class PointerInput {
     // otherwise true, including cancellation caused by target destruction.
     // Each down sample sends Pressing. A fresh down sends Pressed first.
     // Release sends Released then Clicked only for the original, eligible press.
-    // Sliding off sends PressLost; sliding back while held does not create a click.
+    // Drag starts at 10 pixels on the dominant axis; nearest scrollable ancestor
+    // is captured until release, gets ScrollBegin/Scroll/ScrollEnd (null param).
+    // During drag Pressed state is cleared and Clicked is suppressed; Released
+    // still goes to the pressed object, even outside its bounds. No inertia.
+    // Before capture, sliding off sends PressLost; sliding back while held does not create a click.
     // Disabled objects occlude lower siblings but cannot receive Pressed/Clicked.
     // Visibility, geometry and eligibility are rechecked on every input sample.
-    // Event::param() is this PointerInput, borrowed for the callback duration.
+    // Press/release Event::param() is this PointerInput, borrowed for the callback duration.
     // Object/ancestor deletion is allowed. Do not destroy the device, Display or
     // driver during update/cancel. Nested Object events remain fully supported.
 
     bool update(Point point, bool pressed) noexcept;
+
+    // Wheel/trackpad pixels, positive moves content right/down (LVGL scroll_by).
+    // Selects the nearest eligible ancestor that can move on the dominant axis.
+    // Ignored during a held/cancelled press; false on error/reentry or callback deletion.
+
+    bool wheel(Point point, int32_t dx, int32_t dy) noexcept;
 
     // Window leave/focus loss/application cancellation: PressLost, never Clicked.
     // May be called from a callback; aborts the current sample and waits for release.
@@ -64,10 +74,16 @@ class PointerInput {
     bool                 send(EventCode code) noexcept;
     void                 press(bool was_down) noexcept;
     void                 release() noexcept;
+    bool                 drag(Point delta) noexcept;
+    Object              *find_scroll(Object *start, int32_t dx, int32_t dy) const noexcept;
+    void                 finish_scroll() noexcept;
 
     Display      *display_ = nullptr;
     PointerInput *next_ = nullptr;
     Object       *active_ = nullptr;
+    Object       *scroll_object_ = nullptr;
+    Point         press_origin_;
+    bool          scroll_horizontal_ = false;
     Point         point_;
     bool          down_ = false;
     bool          click_eligible_ = false;

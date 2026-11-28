@@ -61,6 +61,10 @@ bool SdlEventLoop::poll() noexcept {
                 belongs = event.button.windowID == window_id;
                 break;
 
+            case SDL_MOUSEWHEEL:
+                belongs = event.wheel.windowID == window_id;
+                break;
+
             case SDL_MOUSEMOTION:
                 belongs = event.motion.windowID == window_id;
                 break;

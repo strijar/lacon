@@ -9,6 +9,14 @@ namespace lacon {
 
 class Display;
 class Layer;
+class PointerInput;
+
+// Axis masks follow LVGL lv_dir_t. Only these four combinations are supported.
+
+enum class ScrollDirection : uint8_t { None = 0,
+                                       Horizontal = 3,
+                                       Vertical = 12,
+                                       Both = 15 };
 
 // Optional service hook, not an application event. Borrowed by one Object.
 // Must outlive the registration or unregister before destruction. Notification
@@ -82,7 +90,7 @@ class Object {
     bool set_absolute_position(int32_t x, int32_t y) noexcept;
     bool set_size(int32_t width, int32_t height) noexcept;
 
-    Point   position() const noexcept; // Relative to parent's content origin; absolute for root.
+    Point   position() const noexcept; // Logical content position, independent of parent's scroll; absolute for root.
     Point   absolute_position() const noexcept;
     Size    size() const noexcept;
     int32_t width() const noexcept;
@@ -134,6 +142,42 @@ class Object {
     bool ignore_layout() const noexcept {
         return ignore_layout_;
     }
+
+    // Container scrolling: moves children, not this object's own drawing.
+    // Input is opt-in (None by default). Programmatic scrolling ignores this mask.
+
+    bool            set_scroll_direction(ScrollDirection direction) noexcept;
+    ScrollDirection scroll_direction() const noexcept {
+        return scroll_direction_;
+    }
+
+    int32_t scroll_x() const noexcept {
+        return scroll_.x;
+    }
+
+    int32_t scroll_y() const noexcept {
+        return scroll_.y;
+    }
+
+    // Maximum offsets from current child geometry. Call update_layout first
+    // for fresh bounds. Hidden children are excluded, ignore_layout children are not.
+
+    Size scroll_extent() const noexcept;
+
+    // Bounded, synchronous. Positive scroll_to reveals content to the right/bottom.
+    // scroll_by follows LVGL: positive delta moves content right/down (reduces offset).
+    // Returns false on layout/coordinate error, reentry into an ongoing scroll_to/
+    // scroll_by or Scroll callback, or deletion during an event. No access to this is safe after a deleting callback.
+    // ScrollBegin -> Scroll (if moved) -> ScrollEnd, param=nullptr; no-op emits nothing.
+    // Callbacks can change the tree; bounds are rechecked after ScrollBegin.
+    // ScrollEnd completes the operation and may start a new scroll.
+
+    bool scroll_to(int32_t x, int32_t y) noexcept;
+    bool scroll_by(int32_t dx, int32_t dy) noexcept;
+
+    // Auto scrollbars use Part::Scrollbar Width, BgColor/BgOpacity and padding.
+    // Width or opacity zero hides them. They are drawn after children, not interactive.
+    // Layout readjusts offsets after content shrink, without callbacks during layout.
 
     // Unique (code, callback, context). Null callback/duplicate/allocation failure => false.
     // Context is borrowed. Independent receivers must unsubscribe before destruction.
@@ -235,7 +279,7 @@ class Object {
     // Framework hooks; applications dispatch through send_event()/Display.
     // Public to permit generated bindings to call the qualified base method.
     // Derived overrides call Object::on_event to retain Pressed/Released/PressLost
-    // state changes before application callbacks. Other state bits are preserved.
+    // and ScrollBegin/ScrollEnd state changes before application callbacks. Other state bits are preserved.
 
     virtual void on_event(Event &event) noexcept;
 
@@ -261,6 +305,7 @@ class Object {
     }
 
     friend class Display;
+    friend class PointerInput;
 
     struct EventList;
     struct StyleEntry;
@@ -278,6 +323,14 @@ class Object {
 
     bool can_move_by(int32_t dx, int32_t dy) const noexcept;
     void move_by(int32_t dx, int32_t dy) noexcept;
+
+    bool            apply_scroll(int32_t x, int32_t y) noexcept;
+    bool            scroll_step(int32_t dx, int32_t dy) noexcept;
+    bool            readjust_scroll_tree(bool &changed) noexcept;
+    bool            draw_scrollbars(Layer &layer) const noexcept;
+    Point           scroll_;
+    ScrollDirection scroll_direction_ = ScrollDirection::None;
+    bool            scroll_dispatching_ = false;
 
     bool    apply_position(int32_t x, int32_t y) noexcept;
     bool    apply_size(int32_t width, int32_t height) noexcept;

@@ -524,3 +524,42 @@ content-sized контейнер, вложенные Grid/Flex. Через SDL_P
 При фиксации исходники не менялись, повторная сборка не выполнялась.
 Следующий пункт scrolling не начинался.
 Пользовательский build/ и LVGL не изменялись; push не выполнялся.
+
+
+## Scrolling
+
+По поручению разработчика после принятого Grid (1c28b76) реализован следующий блок.
+Источники LVGL e69930b22: lv_obj_scroll.c, lv_obj_pos.c, lv_indev_scroll.c,
+SDL mouse/window routing. Сохранены child bounds, bounded offsets, перемещение
+поддерева, коррекция диапазона, порог/ось/поиск предка и auto scrollbar geometry.
+
+Добавлен src/core/object_scroll.cpp. Object получил offset, маску осей ввода и
+защиту от повторного программного scroll в callback; логические позиции детей
+не меняются от прокрутки. Изменены Object geometry/Layout, Flex/Grid, Event,
+Display (полосы после детей), PointerInput, SDL routing и Python export/guards.
+ScrollBegin/Scroll/ScrollEnd используют прежнюю цепочку Event и немедленное
+уничтожение. PointerInput сбрасывает обе ссылки при удалении; callbacks из
+деструкторов не вызываются. Автокоррекция после layout также без событий.
+
+Границы блока: LTR-прокрутка детей контейнера, синхронный API, drag без инерции,
+SDL integer wheel, styled auto scrollbars без перетаскивания. Нет intrinsic
+scrolling Label/Image, floating, elastic, snap, анимаций, scroll-to-view и RTL.
+Маска ввода по умолчанию None; программный API её не требует. README/TODO обновлены.
+Добавлены examples/scroll/main.cpp и examples/python/scroll.py через общий SDL-модуль.
+C++ оформлен semantic-c-cpp-spacing.
+
+Итоговая сборка всех целей Python+SDL успешна без предупреждений. Пройдены
+C++ events/foundation/styles/display и Button/Flex/Grid/Scroll (SDL — 120 кадров),
+Python Flex/Scroll — по 120 кадров с dummy. Целевые временные проверки без framework
+подтвердили логические координаты и создание детей после scroll, Grid/content sizing,
+ограничение и коррекцию offset, nested ancestor selection, suppress Clicked/Released,
+удаление в трёх scroll events и вложенном событии, удаление родителя во время
+cancel/release. Python проверил destroy/invalidation и удаление всех строк примера.
+SDL_PushEvent проверил wheel, горизонтальный drag и все кнопки управления.
+Кадры промежуточной и конечной прокрутки просмотрены: clipping и полосы корректны.
+GUI-окно на рабочем столе не открывалось; проверки/кадры остались вне репозитория.
+
+Разработчик принял scrolling и поручил зафиксировать завершённый блок в Git.
+При фиксации исходники не менялись, повторная сборка не выполнялась.
+Следующий пункт Draw (скругления/границы) не начинался.
+Пользовательский build/ и подмодуль LVGL не изменялись. Push не выполнялся.

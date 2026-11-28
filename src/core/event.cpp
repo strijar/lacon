@@ -285,6 +285,10 @@ bool Object::send_event(EventCode code, void *param) noexcept {
 void Object::on_event(Event &event) noexcept {
     if (event.code() == EventCode::Pressed && (state() & State::Disabled) == State::Default) {
         set_state(state() | State::Pressed);
+    } else if (event.code() == EventCode::ScrollBegin) {
+        set_state(state() | State::Scrolled);
+    } else if (event.code() == EventCode::ScrollEnd) {
+        set_state(State(uint16_t(state()) & ~uint16_t(State::Scrolled)));
     } else if (event.code() == EventCode::Released || event.code() == EventCode::PressLost) {
         set_state(State(uint16_t(state()) & ~uint16_t(State::Pressed)));
     }

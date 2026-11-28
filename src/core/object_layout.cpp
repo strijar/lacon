@@ -129,8 +129,8 @@ bool Object::layout_content(bool horizontal, int32_t &result) const noexcept {
 
             children += int64_t(extent) + margin_start + margin_end + (any ? gap : 0);
         } else {
-            const int64_t position = horizontal ? int64_t(child->coords_.x1) - coords_.x1 - start
-                                                : int64_t(child->coords_.y1) - coords_.y1 - start;
+            const int64_t position = horizontal ? int64_t(child->coords_.x1) - coords_.x1 - start + scroll_.x
+                                                : int64_t(child->coords_.y1) - coords_.y1 - start + scroll_.y;
             const int64_t edge = position + extent + margin_end;
 
             if (edge > children)
@@ -244,8 +244,8 @@ bool Object::layout_pass(bool &changed) noexcept {
         if (x < coord_min || x > coord_max || y < coord_min || y > coord_max)
             return false;
 
-        const int64_t absolute_x = int64_t(x) + (parent_ ? int64_t(parent_->coords_.x1) + parent_->style_value(StyleProperty::PadLeft).number : 0);
-        const int64_t absolute_y = int64_t(y) + (parent_ ? int64_t(parent_->coords_.y1) + parent_->style_value(StyleProperty::PadTop).number : 0);
+        const int64_t absolute_x = int64_t(x) + (parent_ ? int64_t(parent_->coords_.x1) + parent_->style_value(StyleProperty::PadLeft).number - parent_->scroll_.x : 0);
+        const int64_t absolute_y = int64_t(y) + (parent_ ? int64_t(parent_->coords_.y1) + parent_->style_value(StyleProperty::PadTop).number - parent_->scroll_.y : 0);
 
         if (absolute_x < coord_min || absolute_x > coord_max || absolute_y < coord_min || absolute_y > coord_max)
             return false;
@@ -277,6 +277,8 @@ bool Object::update_layout() noexcept {
         bool changed = false;
 
         if (!root->layout_pass(changed))
+            break;
+        if (!changed && !root->readjust_scroll_tree(changed))
             break;
         if (!changed) {
             success = true;
