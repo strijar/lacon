@@ -4,9 +4,40 @@
 
 #include <Python.h>
 #include "core/object.hpp"
-#include "draw/draw_buffer.hpp"
+#include "draw/draw.hpp"
 
 namespace lacon {
+
+// Stack-only guards for generated noexcept directors. They retain Python self,
+// expire borrowed arguments on every exit, and never access the director after
+// calling Python (on_event may delete it).
+
+class PythonCallbackScope {
+  public:
+    PythonCallbackScope(Event &event, PyObject *self) noexcept;
+    PythonCallbackScope(Layer &layer, PyObject *self, PyObject *view) noexcept;
+    ~PythonCallbackScope() noexcept;
+    PythonCallbackScope(const PythonCallbackScope &) = delete;
+    PythonCallbackScope &operator=(const PythonCallbackScope &) = delete;
+
+    PyObject *view() const noexcept {
+        return view_;
+    }
+
+  private:
+    PyObject *self_;
+    PyObject *capsule_ = nullptr;
+    PyObject *view_ = nullptr;
+    bool      drawing_ = false;
+};
+
+Event *_python_event_argument(PyObject *view) noexcept;
+bool   _python_require_layer(PyObject *view, const Layer *layer) noexcept;
+bool   _python_drawing() noexcept;
+
+// Implemented beside the generated SWIG runtime. No Python calls or allocations.
+
+void _python_forget_director(const Object *object) noexcept;
 
 // One capsule per observed native Object, shared by all Python aliases.
 // Observer notification never touches Python; capsules own the service state.

@@ -191,7 +191,8 @@ class Object {
 
     Display *display() const noexcept; // Borrowed, found through the root.
 
-  protected:
+    // Framework hooks; applications dispatch through send_event()/Display.
+    // Public to permit generated bindings to call the qualified base method.
     // Derived overrides call Object::on_event to retain Pressed/Released/PressLost
     // state changes before application callbacks. Other state bits are preserved.
 
@@ -203,7 +204,9 @@ class Object {
     // Derived classes call Object::on_draw explicitly if they want its background.
 
     virtual bool on_draw(Layer &layer) const noexcept;
-    uint8_t      draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
+
+  protected:
+    uint8_t draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
 
   private:
     template <auto Method, class T>

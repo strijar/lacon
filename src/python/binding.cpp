@@ -11,6 +11,7 @@ struct LifetimeState final : ObjectDestructionObserver {
     }
 
     void object_destroyed() noexcept override {
+        _python_forget_director(object);
         object = nullptr; // No Python API, allocation or resource release here.
     }
 
@@ -98,6 +99,76 @@ static Event *get_event(PyObject *capsule) noexcept {
     }
 
     return static_cast<Event *>(PyCapsule_GetPointer(capsule, active_event));
+}
+
+static unsigned              drawing_depth = 0;
+static constexpr const char *active_layer = "lacon.Layer.active";
+
+PythonCallbackScope::PythonCallbackScope(Event &event, PyObject *self) noexcept
+    : self_(self) {
+    Py_XINCREF(self_);
+    if (PyErr_Occurred())
+        return;
+    capsule_ = PyCapsule_New(&event, active_event, nullptr);
+    if (!capsule_)
+        return;
+
+    PyObject *factory = PyObject_GetAttrString(self_, "_event_view");
+
+    if (factory) {
+        view_ = PyObject_CallFunctionObjArgs(factory, capsule_, self_, nullptr);
+        Py_DECREF(factory);
+    }
+}
+
+PythonCallbackScope::PythonCallbackScope(Layer &layer, PyObject *self, PyObject *view) noexcept
+    : self_(self), drawing_(true) {
+    Py_XINCREF(self_);
+    ++drawing_depth;
+    if (!view || PyErr_Occurred())
+        return;
+    capsule_ = PyCapsule_New(&layer, active_layer, nullptr);
+    if (!capsule_ || PyObject_SetAttrString(view, "_callback_scope", capsule_) < 0)
+        return;
+    view_ = view;
+    Py_INCREF(view_);
+}
+
+PythonCallbackScope::~PythonCallbackScope() noexcept {
+    if (capsule_)
+        PyCapsule_SetName(capsule_, "lacon.Callback.expired");
+    if (drawing_)
+        --drawing_depth;
+    Py_XDECREF(view_);
+    Py_XDECREF(capsule_);
+    Py_XDECREF(self_);
+}
+
+Event *_python_event_argument(PyObject *view) noexcept {
+    PyObject *capsule = PyObject_GetAttrString(view, "_capsule");
+
+    if (!capsule)
+        return nullptr;
+
+    Event *event = get_event(capsule);
+
+    Py_DECREF(capsule);
+    return event;
+}
+
+bool _python_require_layer(PyObject *view, const Layer *layer) noexcept {
+    PyObject  *capsule = PyObject_GetAttrString(view, "_callback_scope");
+    const bool valid = capsule && PyCapsule_IsValid(capsule, active_layer) &&
+                       PyCapsule_GetPointer(capsule, active_layer) == layer;
+
+    Py_XDECREF(capsule);
+    if (!valid)
+        PyErr_SetString(PyExc_ReferenceError, "Layer is only valid during on_draw");
+    return valid;
+}
+
+bool _python_drawing() noexcept {
+    return drawing_depth != 0;
 }
 
 static void dispatch(Event &event, void *context) noexcept {

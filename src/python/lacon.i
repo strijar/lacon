@@ -1,6 +1,11 @@
 // Header-generated bindings plus Python-only ownership/callback policies.
-%module lacon
+%module(directors="1") lacon
+%feature("director") lacon::Object;
+%feature("director") lacon::Button;
+%feature("director") lacon::Label;
+%feature("director") lacon::Image;
 %{
+#include <new>
 #include "core/object.hpp"
 #include "font/font.hpp"
 #include "widgets/button.hpp"
@@ -17,11 +22,119 @@
 %}
 %include <stdint.i>
 
-// C++ callbacks keep Python exceptions pending; return them at the SWIG boundary.
-// This uses the Python C API, not C++ exceptions or SWIG directors.
+// Only the extension catches C++ allocation failures. Core noexcept methods
+// retain their bool/null contracts; Python exceptions never unwind through them.
 %exception {
-    $action
+    try { $action }
+    catch (const std::bad_alloc &) { PyErr_NoMemory(); SWIG_fail; }
     if (PyErr_Occurred()) SWIG_fail;
+}
+// Value-result copies are emitted OUTSIDE %exception's action by SWIG.
+%typemap(out) SWIGTYPE {
+    $1_ltype *copy = new (std::nothrow) $1_ltype($1);
+    if (!copy) { PyErr_NoMemory(); SWIG_fail; }
+    // Let the owning raw wrapper manage both copy and SWIG's module reference.
+    // If shadow allocation fails, decref destroys the copy exactly once.
+    PyObject *raw = SWIG_NewPointerObj(copy, $&descriptor,
+                                     SWIG_POINTER_OWN | SWIG_POINTER_NOSHADOW);
+    if (!raw) { delete copy; SWIG_fail; }
+    $result = SWIG_Python_NewShadowInstance(
+        static_cast<SwigPyClientData *>($&descriptor->clientdata), raw);
+    Py_DECREF(raw);
+    if (!$result) SWIG_fail;
+}
+
+// No protected-dispatch bookkeeping or cached bound methods: callback deletion
+// must not cause any access to this after the Python call or hidden Python cycles.
+%typemap(directorin, noblock=1) lacon::Event & {
+    lacon::PythonCallbackScope scope($1, swig_get_self());
+    if (!scope.view()) { $1.stop(); return; }
+    $input = scope.view();
+    Py_INCREF($input);
+}
+%typemap(in) lacon::Event & {
+    $1 = lacon::_python_event_argument($input);
+    if (!$1) SWIG_fail;
+}
+%feature("director:except") lacon::Object::on_event {
+    if ($error) event.stop();
+}
+%typemap(directorin, noblock=1) lacon::Layer & {
+    $input = SWIG_NewPointerObj(&$1, $descriptor(lacon::Layer *), 0);
+    lacon::PythonCallbackScope scope($1, swig_get_self(), $input);
+    if (!scope.view()) return false;
+}
+%feature("director:except") lacon::Object::on_draw {
+    if ($error) return false;
+}
+%feature("director:except") lacon::Label::on_draw {
+    if ($error) return false;
+}
+%feature("director:except") lacon::Image::on_draw {
+    if ($error) return false;
+}
+%typemap(directorout) bool {
+    if (!PyBool_Check($input)) {
+        PyErr_SetString(PyExc_TypeError, "on_draw must return bool");
+        return false;
+    }
+    $result = ($input == Py_True);
+}
+%typemap(in) lacon::Layer & (PyObject *layer_proxy) {
+    layer_proxy = $input;
+    void *pointer = nullptr;
+    int converted = SWIG_ConvertPtr($input, &pointer, $descriptor(lacon::Layer *), 0);
+    if (!SWIG_IsOK(converted) || !pointer) SWIG_exception_fail(SWIG_TypeError, "expected Layer");
+    $1 = static_cast<lacon::Layer *>(pointer);
+}
+%typemap(check) lacon::Layer & {
+    if (!lacon::_python_require_layer(layer_proxy$argnum, $1)) SWIG_fail;
+}
+%typemap(in) lacon::Layer * (PyObject *layer_proxy) {
+    layer_proxy = $input;
+    void *pointer = nullptr;
+    int converted = SWIG_ConvertPtr($input, &pointer, $descriptor(lacon::Layer *), 0);
+    if (!SWIG_IsOK(converted) || !pointer) SWIG_exception_fail(SWIG_TypeError, "expected Layer");
+    $1 = static_cast<lacon::Layer *>(pointer);
+}
+%typemap(check) lacon::Layer * {
+    if (!lacon::_python_require_layer(layer_proxy$argnum, $1)) SWIG_fail;
+}
+// SWIG's no-RTTI registry needs explicit erasure on native destruction. The
+// lifetime observer handles ordinary deletion, including deletion from C++.
+%insert("wrapper") %{
+extern "C++" {
+void lacon::_python_forget_director(const lacon::Object *object) noexcept {
+    Swig::get_rtdir_map().erase(const_cast<lacon::Object *>(object));
+}
+}
+%}
+// Also cover failed Python construction before a lifetime observer was attached.
+%exception lacon::Object::~Object() { lacon::_python_forget_director(arg1); $action }
+%exception lacon::Button::~Button() { lacon::_python_forget_director(arg1); $action }
+%exception lacon::Label::~Label() { lacon::_python_forget_director(arg1); $action }
+%exception lacon::Image::~Image() { lacon::_python_forget_director(arg1); $action }
+
+%ignore lacon::PythonCallbackScope;
+%ignore lacon::_python_event_argument;
+%ignore lacon::_python_require_layer;
+%ignore lacon::_python_forget_director;
+// Borrow Python's cached UTF-8 for the duration of the call. SWIG's default
+// string converter allocates new char[] before %exception can catch bad_alloc.
+%typemap(in) const char * {
+    if ($input == Py_None) $1 = nullptr;
+    else {
+        Py_ssize_t length = 0;
+        const char *utf8 = PyUnicode_AsUTF8AndSize($input, &length);
+        if (!utf8) SWIG_fail;
+        if (memchr(utf8, 0, size_t(length)))
+            SWIG_exception_fail(SWIG_ValueError, "embedded NUL in string");
+        $1 = const_cast<char *>(utf8);
+    }
+}
+%typemap(freearg) const char * "";
+%typemap(typecheck, precedence=SWIG_TYPECHECK_STRING) const char * {
+    $1 = ($input == Py_None || PyUnicode_Check($input));
 }
 %typemap(in) PyObject * { $1 = $input; }
 %typemap(out) PyObject * { $result = $1; }
@@ -72,17 +185,16 @@ OBJECT_POINTER(lacon::Image)
 %newobject lacon::load_png;
 %newobject lacon::decode_png;
 
-// No raw pointers, shared styles, virtual Python overrides or native deletion API.
+// Raw pointers and pointer-valued styles are deliberately not exported.
 %ignore lacon::Area::difference;
 %ignore lacon::Event;
-%ignore lacon::Style;
+%ignore lacon::Style::set(StyleProperty, const void *);
+%ignore lacon::Style::get;
 %ignore lacon::StyleValue;
 %ignore lacon::style_default_value;
 %ignore lacon::Object::add_event_handler;
 %ignore lacon::Object::remove_event_handler;
 %ignore lacon::Object::send_event;
-%ignore lacon::Object::add_style;
-%ignore lacon::Object::remove_style;
 %ignore lacon::Object::set_local_style(StyleProperty, const void *, StyleSelector);
 %ignore lacon::Object::set_local_style(StyleProperty, const void *);
 %ignore lacon::Object::get_local_style;
@@ -119,6 +231,19 @@ OBJECT_POINTER(lacon::Image)
 %include "widgets/label.hpp"
 %include "draw/draw_buffer.hpp"
 %include "widgets/image.hpp"
+// A callback-scoped Layer supports primitives whose tasks own all their data.
+// Text/image tasks borrow resources beyond on_draw, so are not exposed here.
+%ignore lacon::TextDescriptor;
+%ignore lacon::ImageDescriptor;
+%ignore lacon::measure_text;
+%ignore lacon::render_software;
+%ignore lacon::Layer::Layer;
+%ignore lacon::Layer::~Layer;
+%ignore lacon::Layer::set_clip;
+%ignore lacon::Layer::discard;
+%ignore lacon::Layer::text;
+%ignore lacon::Layer::image;
+%include "draw/draw.hpp"
 %include "draw/png.hpp"
 %include "display/display_output.hpp"
 %include "display/display.hpp"

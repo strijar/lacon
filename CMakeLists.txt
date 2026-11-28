@@ -31,7 +31,12 @@ add_library(lacon STATIC
 )
 target_link_libraries(lacon PUBLIC Freetype::Freetype PNG::PNG)
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_options(lacon PUBLIC -fno-exceptions -fno-rtti)
+target_compile_options(lacon PRIVATE -fno-exceptions -fno-rtti)
+# The optional Python module may catch allocations in SWIG-generated code.
+# All ordinary consumers keep the core compilation policy.
+target_compile_options(lacon INTERFACE
+    $<$<NOT:$<BOOL:$<TARGET_PROPERTY:LACON_PYTHON_MODULE>>>:-fno-exceptions>
+    -fno-rtti)
 target_compile_options(lacon PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(object_tree examples/object_tree/main.cpp)
@@ -111,6 +116,10 @@ if(LACON_BUILD_PYTHON)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/python/runtime.py")
     swig_add_library(lacon_python TYPE MODULE LANGUAGE python SOURCES src/python/lacon.i src/python/binding.cpp)
     set_property(TARGET lacon_python PROPERTY SWIG_USE_TARGET_INCLUDE_DIRECTORIES TRUE)
+    set_property(TARGET lacon_python PROPERTY LACON_PYTHON_MODULE TRUE)
+    target_compile_options(lacon_python PRIVATE -fexceptions)
+    target_compile_definitions(lacon_python PRIVATE
+        SWIG_DIRECTOR_NORTTI)
     target_include_directories(lacon_python PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(lacon_python PRIVATE lacon Python3::Module)
     if(LACON_BUILD_SDL_EXAMPLE)

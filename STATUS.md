@@ -375,3 +375,48 @@ native delete во вложенном событии, SDL Pressed с уничт�
 
 Блок уничтожения Object и инвалидирования Python-ссылок принят. При фиксации
 исходники после проверок не менялись; повторная сборка не выполнялась.
+
+
+## Завершение согласованного блока Python
+
+Предыдущий блок native-delete/invalidation принят и зафиксирован в 083ed0c.
+Согласованное исключение для STL/RTTI/C++ exceptions только в Python-модуле
+внесено в AGENTS.md. Ядро, SDL и C++ примеры сохраняют -fno-exceptions/-fno-rtti;
+модуль использует -fexceptions и режим SWIG directors без RTTI ядра.
+
+Реализованы shared Style с числовыми/цветовыми свойствами, удержание по объекту
+и селектору, симметричная отписка и запрет close при использовании. Разрешение
+стилей остаётся в существующем LVGL-адаптированном ядре; после общей мутации
+invalidate вызывается явно. Pointer-valued properties пока не экспортируются.
+
+Генерируемые directors Object/Button/Label/Image поддерживают on_event/on_draw
+и super. Hooks открыты в C++ для квалифицированного вызова базы без protected
+bookkeeping SWIG после callback. Event/Layer ограничены стековым scope; Python
+self удерживается до возврата. Нет доступа к director после удаляющего callback,
+скрытых strong-ссылок directors, очереди удаления или изменения модели владения.
+Наблюдатель удаляет запись no-RTTI registry. Python-корень удерживает подклассы
+детей через GC-видимые ссылки. on_draw принимает scoped Layer с fill/line;
+мутации/события/удаление во время рисования запрещены. Text/image tasks и
+виртуальные драйверы не входят в блок. Python-ошибки не пересекают noexcept.
+
+Generated new перехватывается как MemoryError, value-result копии используют
+nothrow и штатную owning-обёртку SWIG. Входной UTF-8 заимствуется у Python без
+неперехватываемого new char[]; NUL даёт ValueError. Native bool/null-контракты
+ошибок аллокации сохранены. Добавлен examples/python/overrides.py; README/TODO
+обновлены. Изменены CMake, Python binding/runtime/interface и доступность hooks
+в object.hpp, label.hpp, image.hpp. C++ оформлен semantic-c-cpp-spacing.
+
+Итоговая сборка Python+SDL успешна. Потребовались исправления linkage служебной
+функции, владения value-result wrapper (прежний вариант терял служебную ссылку
+SWIG при GC) и преобразования строк, с повторной сборкой затронутого модуля.
+Все 12 C++ и четыре Python-примера прошли; SDL/Button — 120 кадров с dummy.
+Дополнительные целевые проверки вне репозитория подтвердили MemoryError при
+отказе constructor/value-copy/director-registry/lifetime allocation, отказ из
+вложенного override, сохранение native bool-контракта, ошибки/тип результата
+on_draw, истечение Layer и повторный refresh, селекторы/алиасы/отписку Style,
+native delete из виртуального метода, очистку registry и сборку циклов GC.
+Интерактивное окно здесь не проверялось. Framework/benchmarks не добавлялись.
+
+Блок MemoryError/shared Style/виртуальных overrides принят разработчиком для
+фиксации. При фиксации исходники не менялись; повторная сборка не выполнялась.
+Пользовательский build/ и LVGL не включаются в коммит; push не выполняется.

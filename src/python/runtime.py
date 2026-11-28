@@ -26,6 +26,14 @@ def _sweep():
             if hasattr(root, '_handlers'):
                 root._handlers[:] = [record for record in root._handlers
                                      if _python_alive(record[0])]
+            directors = getattr(root, '_directors', {})
+            for lifetime in tuple(directors):
+                if not _python_alive(lifetime):
+                    directors.pop(lifetime, None)
+            styles = getattr(root, '_styles', {})
+            for lifetime in tuple(styles):
+                if not _python_alive(lifetime):
+                    styles.pop(lifetime, None)
             resources = getattr(root, '_resources', {})
             for lifetime in tuple(resources):
                 if not _python_alive(lifetime):
@@ -64,6 +72,7 @@ def _owner(obj):
 def _tree_constructor(original):
     def initialize(self, parent=None):
         _main_thread()
+        _require_not_drawing()
         if hasattr(self, 'this'):
             raise RuntimeError('Object is already initialized')
         if parent is not None:
@@ -75,6 +84,10 @@ def _tree_constructor(original):
             _register(self)
             if parent is not None:
                 self._tree_owner = _owner(parent)
+                if type(self) not in _object_classes:
+                    if not hasattr(self._tree_owner, '_directors'):
+                        self._tree_owner._directors = {}
+                    self._tree_owner._directors[self._lifetime] = self
             self.thisown = False  # Never let SWIG delete a stale numeric pointer.
             if parent is None:
                 # No reference to self in the finalizer: Python cycles stay collectable.
@@ -93,14 +106,33 @@ def _tree_result(original):
         result = original(self, *args)
         if result is not None:
             _register(result)
-            result._tree_owner = _owner(self)
+            if result is not _owner(self):
+                result._tree_owner = _owner(self)
         return result
     return lookup
+
+
+# Existing native draw contract: no events, tree/style/geometry mutation or
+# deletion during drawing. Reject these at Python entry points before C++ access.
+_draw_queries = frozenset((
+    'parent', 'first_child', 'last_child', 'next_sibling', 'previous_sibling',
+    'position', 'absolute_position', 'local_to_absolute', 'absolute_to_local',
+    'size', 'width', 'height', 'area',
+    'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
+    'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
+    'bounds', 'clip', 'fill', 'line', 'has_tasks'))
+
+
+def _require_not_drawing():
+    if _python_drawing():
+        raise RuntimeError('mutation, events and destruction are forbidden during on_draw')
 
 
 def _guard(original):
     def call(self, *args, **kwargs):
         _check(self)
+        if original.__name__ not in _draw_queries:
+            _require_not_drawing()
         self._busy = getattr(self, '_busy', 0) + 1
         try:
             return original(self, *args, **kwargs)
@@ -113,11 +145,11 @@ def _guard(original):
 # Generated method bodies stay unchanged. Guard the few included native classes.
 _object_classes = tuple(c for c in tuple(globals().values())
                         if isinstance(c, type) and issubclass(c, Object))
-_resource_classes = (Font, DrawBuffer, Display)
+_resource_classes = (Font, DrawBuffer, Display, Style)
 if 'SdlWindow' in globals():
     _resource_classes += (SdlWindow, SdlPointerInput, SdlEventLoop)
 
-for _class in _object_classes + _resource_classes:
+for _class in _object_classes + _resource_classes + (Layer,):
     for _name, _method in tuple(vars(_class).items()):
         if not _name.startswith('_') and isinstance(_method, _types.FunctionType):
             setattr(_class, _name, _guard(_method))
@@ -144,6 +176,7 @@ def _has_borrowers(resource):
 def _resource_constructor(original, dependency_names):
     def initialize(self, *args, **kwargs):
         _main_thread()
+        _require_not_drawing()
         if hasattr(self, 'this'):
             raise RuntimeError('resource is already initialized')
         dependencies = tuple(args[i] if i < len(args) else kwargs.get(name)
@@ -172,6 +205,7 @@ def _resource_destructor(native_destroy):
 
 def _close(self):
     _main_thread()
+    _require_not_drawing()
     if getattr(self, 'this', None) is None:
         return
     if getattr(self, '_busy', 0) or _has_borrowers(self):
@@ -188,7 +222,7 @@ def _exit(self, *_):
     self.close()
 
 
-_dependencies = {Font: (), DrawBuffer: (),
+_dependencies = {Font: (), DrawBuffer: (), Style: (),
                  Display: ((0, 'root'), (1, 'buffer'), (2, 'output'))}
 if 'SdlWindow' in globals():
     _dependencies.update({SdlWindow: (), SdlPointerInput: ((0, 'display'),),
@@ -204,6 +238,7 @@ for _class, _names in _dependencies.items():
 def _buffer_layout(original):
     def change(self, *args):
         _check(self)
+        _require_not_drawing()
         if _has_borrowers(self):
             raise RuntimeError('cannot change buffer layout while borrowed')
         return original(self, *args)
@@ -218,6 +253,7 @@ DrawBuffer.pixels = _guard(_python_pixels)  # A bytes copy, never a dangling vie
 def _resource_setter(original):
     def bind(self, resource):
         _check(self)
+        _require_not_drawing()
         if resource is not None:
             _check(resource)
             owner = _owner(self)
@@ -239,6 +275,74 @@ def _resource_setter(original):
 
 Label.set_font = _resource_setter(Label.set_font)
 Image.set_source = _resource_setter(Image.set_source)
+
+
+_native_add_style = Object.add_style
+_native_remove_style = Object.remove_style
+
+
+def _add_style(self, style, selector=None):
+    _check(self)
+    _check(style)
+    _require_not_drawing()
+    if not isinstance(style, Style):
+        raise TypeError('expected Style')
+    if selector is None:
+        selector = StyleSelector()
+    owner = _owner(self)
+    if not hasattr(owner, '_styles'):
+        owner._styles = {}
+    records = owner._styles.setdefault(self._lifetime, [])
+    record = (style, selector.part, selector.state)
+    added = record not in records
+    if added:
+        records.append(record)  # Retain before native code can borrow it.
+    if not hasattr(style, '_object_borrows'):
+        style._object_borrows = []
+    if not any(t is self._lifetime for t in style._object_borrows):
+        style._object_borrows.append(self._lifetime)
+    try:
+        if _native_add_style(self, style, selector):
+            return True
+    except BaseException:
+        if added:
+            records.remove(record)
+        if not any(r[0] is style for r in records):
+            style._object_borrows[:] = [t for t in style._object_borrows
+                                       if t is not self._lifetime]
+        raise
+    if added:
+        records.remove(record)
+    if not any(r[0] is style for r in records):
+        style._object_borrows[:] = [t for t in style._object_borrows
+                                   if t is not self._lifetime]
+    return False
+
+
+def _remove_style(self, style=None, selector=None):
+    _check(self)
+    _require_not_drawing()
+    if style is not None:
+        _check(style)
+    if selector is None:
+        selector = StyleSelector()
+        selector.part, selector.state = Part_Any, State_Any
+    removed = _native_remove_style(self, style, selector)
+    records = getattr(_owner(self), '_styles', {}).get(self._lifetime, [])
+    old_styles = {record[0] for record in records}
+    records[:] = [r for r in records if not (
+        (style is None or r[0] is style) and
+        (selector.part == Part_Any or r[1] == selector.part) and
+        (selector.state == State_Any or r[2] == selector.state))]
+    for previous in old_styles:
+        if not any(r[0] is previous for r in records):
+            previous._object_borrows[:] = [t for t in previous._object_borrows
+                                          if t is not self._lifetime]
+    return removed
+
+
+Object.add_style = _add_style
+Object.remove_style = _remove_style
 
 
 class Event:
@@ -272,6 +376,7 @@ def _same_handler(a, b):
 
 def _add_event_handler(self, code, callback):
     _check(self)
+    _require_not_drawing()
     if not callable(callback):
         raise TypeError('event handler must be callable')
     root = _owner(self)
@@ -299,6 +404,7 @@ def _add_event_handler(self, code, callback):
 
 def _remove_event_handler(self, code, callback):
     _check(self)
+    _require_not_drawing()
     handlers = getattr(_owner(self), '_handlers', [])
     lifetime = self._lifetime
     for i, (src, event_code, handler, bridge) in enumerate(handlers):
@@ -312,12 +418,14 @@ def _remove_event_handler(self, code, callback):
 
 def _destroy(self):
     _main_thread()
+    _require_not_drawing()
     try:
         _python_destroy(self._lifetime)
     finally:
         _sweep()
 
 
+Object._event_view = staticmethod(Event)
 Object.destroy = _destroy
 Object.add_event_handler = _add_event_handler
 Object.remove_event_handler = _remove_event_handler

@@ -24,7 +24,6 @@ class Image : public Object {
         return source_;
     }
 
-  protected:
     bool on_draw(Layer &layer) const noexcept override;
 
   private:

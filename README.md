@@ -279,13 +279,12 @@ poll/refresh/present. Для освобождения Display и SDL испол�
 
 Методы генерируются из публичных C++ заголовков; `src/python/runtime.py` содержит
 общие правила владения и привязку callbacks, `binding.cpp/.hpp` — небольшой
-Python C API мост. Ядро и графические алгоритмы не изменены. Экспортированы
-геометрия, цвета, состояния/селекторы и числовые/цветовые local styles, Font,
+Python C API мост. Графические алгоритмы остаются в ядре. Экспортированы
+геометрия, цвета, состояния/селекторы и числовые/цветовые local/shared styles, Font,
 Label, Button, Image, DrawBuffer, PNG, Display и при включении SDL — его драйверы.
 Enum представлены константами SWIG: `EventCode_Clicked`, `State_Pressed`,
 `StyleProperty_BgColor` и т. п. Шрифт задаётся через `Label.set_font()`;
-указательные значения стилей, shared Style и виртуальные Python-overrides пока
-не экспортируются.
+указательные значения стилей пока не экспортируются.
 
 Владение и ограничения:
 
@@ -351,11 +350,62 @@ Object не используется. Проверки SWIG выполняютс
 
 SWIG 4.1 не разбирает `template <auto ...>`: только для парсера auto заменён на
 int в Object, шаблоны исключены из привязок и не инстанцируются. C++ компилятор
-читает исходный заголовок. Стандартный generated code использует throwing new:
-ошибки этих аллокаций пока не переводятся в MemoryError и могут завершить процесс.
-Ядро и модуль сохраняют -fno-exceptions/-fno-rtti; это ограничение прототипа.
+читает исходный заголовок. Только Python-модулю разрешены C++ exceptions и STL,
+необходимые SWIG directors. Ошибки generated new преобразуются в MemoryError;
+копии возвращаемых значений используют проверяемый nothrow new. Входные строки
+заимствуют UTF-8 Python на время вызова; встроенный NUL отвергается с ValueError. Ядро сохраняет
+-fno-exceptions/-fno-rtti. Модуль использует directors без RTTI, поскольку RTTI
+ядра отсутствует; записи directors удаляются наблюдателем вместе с native Object.
 
 Если CMake нашёл Python 3.11, но не Python3_INCLUDE_DIRS, установите development
 пакет этой версии или явно выберите полный комплект через Python3_EXECUTABLE.
 Удалять build не нужно. Запускайте модуль тем же интерпретатором, которым он
 собран: расширения Python 3.6 и 3.11 несовместимы.
+
+### Shared Style и виртуальные методы Python
+
+`Style.set(property, number_or_color)`, `remove`, `reset` и `size` генерируются
+из заголовка. `Object.add_style(style, selector)` удерживает Style по native-записи
+жизни и селектору; `remove_style(style=None, selector=None)` снимает соответствующие
+регистрации (None — wildcard). Пока Style используется, close запрещён; после
+последней отписки либо удаления объектов он снова допустим. Несколько объектов
+разделяют один native Style. После его изменения вызывайте invalidate() у
+использующих его объектов/корней, как в C++. Указательные свойства пока скрыты;
+Font задаётся через Label.set_font. Разрешение свойств, наследование и приоритеты
+полностью остаются в существующем ядре, без Python-копии алгоритма.
+
+Подклассы Object/Button/Label/Image могут переопределять `on_event(event)` и
+`on_draw(layer)`. Вызов из C++ попадает в Python через генерируемые SWIG directors.
+`super().on_event(event)` сохраняет базовые переходы Pressed/Released;
+`super().on_draw(layer)` сохраняет фон/содержимое базового виджета. Hooks открыты
+в C++ для квалифицированного вызова базовой реализации из bindings; прикладная
+диспетчеризация по-прежнему идёт через send_event и Display.
+
+on_event предшествует callbacks, поддерживает stop, вложенность и немедленное
+уничтожение объекта/родителя. После удаления нельзя обращаться к native-методам
+self или вызывать super; Event.target() становится None. Исключение останавливает
+событие и возвращается на Python-границе без C++ unwind через noexcept.
+Native-родитель удерживает Python-поведение дочерних подклассов через видимый
+Python GC реестр корня; собственных strong Python-ссылок directors не держат.
+
+on_draw обязан вернуть bool. Layer — заимствованное представление только на время
+вызова: доступны bounds/clip/valid/has_tasks, fill(area, FillDescriptor) и
+line(LineDescriptor). Сохранённый
+Layer после возврата даёт ReferenceError. Во время рисования Python API запрещает
+события, изменение дерева/стилей/геометрии, уничтожение и повторный refresh.
+Ошибка override возвращается из refresh; False сохраняет обычный контракт отказа
+рисования. Text/image draw tasks из Python пока не экспортированы: их ресурсы
+заимствуются до завершения render, а не только до возврата on_draw. Для текста и
+изображений используются Label и Image. Overrides драйверов в этот блок не входят.
+
+Пример `examples/python/overrides.py` показывает shared Style, виртуальные события,
+stop, вызов super, сохранение дочернего Python-подкласса, удаление во вложенном
+событии, исключение после удаления и рисование примитива. Запуск:
+
+```sh
+PYTHONPATH=build-python/python python3 examples/python/overrides.py
+```
+
+При сборке с SDL он также открывает небольшое окно на один кадр; для запуска без
+окна можно задать `SDL_VIDEODRIVER=dummy`. Служебные `_directors`, `_styles`,
+`_event_view`, `_callback_scope` и SWIG `__disown__` не являются прикладным API.

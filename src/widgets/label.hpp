@@ -38,7 +38,6 @@ class Label : public Object {
     // Includes padding. False on missing/invalid font, unsupported spacing or overflow.
     bool text_size(Size &result) const noexcept;
 
-  protected:
     bool on_draw(Layer &layer) const noexcept override;
 
   private:
