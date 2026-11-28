@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Freetype REQUIRED)
+find_package(PNG 1.6 REQUIRED)
 
 add_library(lacon STATIC
     src/core/object.cpp
@@ -17,6 +18,7 @@ add_library(lacon STATIC
     src/core/object_style.cpp
     src/core/object_draw.cpp
     src/display/display.cpp
+    src/draw/png.cpp
     src/draw/draw_buffer.cpp
     src/draw/draw.cpp
     src/draw/draw_sw.cpp
@@ -27,7 +29,7 @@ add_library(lacon STATIC
     src/widgets/button.cpp
     src/input/pointer_input.cpp
 )
-target_link_libraries(lacon PUBLIC Freetype::Freetype)
+target_link_libraries(lacon PUBLIC Freetype::Freetype PNG::PNG)
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(lacon PUBLIC -fno-exceptions -fno-rtti)
 target_compile_options(lacon PRIVATE -Wall -Wextra -Wpedantic)
@@ -88,3 +90,7 @@ target_compile_options(label PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(image examples/image/main.cpp)
 target_link_libraries(image PRIVATE lacon)
 target_compile_options(image PRIVATE -Wall -Wextra -Wpedantic)
+
+add_executable(png examples/png/main.cpp)
+target_link_libraries(png PRIVATE lacon)
+target_compile_options(png PRIVATE -Wall -Wextra -Wpedantic)

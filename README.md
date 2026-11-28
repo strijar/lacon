@@ -13,7 +13,7 @@
 - `lvgl/` — оригинальная LVGL, подключаемая разработчиком; только для чтения.
 - `src/` — исключительно исходники Lacon.
 - `examples/` — небольшие самостоятельные примеры публичного C++ API.
-- `CMakeLists.txt` — простая сборка библиотеки и примеров Object, Event, Foundation, Style, DrawBuffer, Draw, Display, Label/FreeType и Button/pointer input; команды и зависимости — в STATUS.md.
+- `CMakeLists.txt` — простая сборка библиотеки и примеров Object, Event, Foundation, Style, DrawBuffer, Draw, Display, Label/FreeType, Button/pointer input, Image и PNG; команды и зависимости — в STATUS.md.
 
 Каталоги и файлы создаются только по мере необходимости. Сборка Lacon не должна зависеть от дерева LVGL. Правила работы — AGENTS.md, функциональный ориентир — REQUIREMENTS.md, порядок разработки — TODO.md, текущее состояние — STATUS.md.
 
@@ -142,7 +142,10 @@ focus groups, long-press, scrolling, жестов, press-lock и toggle-кноп
 SDL_VIDEODRIVER=dummy "$lacon_build_dir/button" "$font_path" --frames 120
 ```
 
-В окне — Click со счётчиком, Reset и Disabled. Цвет нажатой кнопки задаётся
+В окне — Click со счётчиком и PNG-значком «плюс», Reset и Disabled.
+Значок 24×24 с прозрачным фоном встроен в examples/button/icon_png.hpp и
+декодируется один раз. Дочерний Image не перехватывает нажатия; буфер живёт
+дольше дерева окна. Внешний PNG-файл для запуска не нужен. Цвет нажатой кнопки задаётся
 селектором State::Pressed. Пример не подаёт входные данные вручную: библиотечный
 `SdlEventLoop::poll()` читает очередь SDL, `SdlPointerInput` переводит данные мыши,
 а `PointerInput` выполняет поиск цели, обработку состояний и отправку событий. `--frames` только ограничивает число
@@ -216,3 +219,31 @@ RAM-источник, alpha, clipping, изменение пикселей и с
 ```
 
 Аргумент PPM необязателен; оконная система и файлы изображений для запуска не нужны.
+
+## PNG
+
+Требуется системная **libpng >= 1.6** с simplified read API и stdio (и её
+зависимость zlib); CMake использует `PNG::PNG`. Алгоритм декодирования взят из
+адаптера LVGL `src/libs/libpng/lv_libpng.c`: libpng преобразует вход в 8-битный
+BGRA, соответствующий straight-alpha ARGB8888 Lacon. Палитра, grayscale,
+прозрачность tRNS, 16-битные каналы и interlace обрабатываются самой libpng.
+
+`draw/png.hpp` предоставляет `load_png(path)` и `decode_png(data, size)`.
+Обе функции синхронно возвращают новый **принадлежащий вызывающему DrawBuffer**
+или `nullptr` при ошибке чтения, декодирования, размера или выделения памяти.
+Передайте его в `Image::set_source()` и выполните `delete` после уничтожения всех
+заимствующих Image и завершения draw tasks (либо после снятия всех привязок).
+Входные байты и файл после возврата не удерживаются. Загрузка выделяет память
+под результат и временные структуры libpng; кеша и автоматической загрузки
+при отрисовке нет. Ошибка не меняет уже привязанное изображение.
+
+```sh
+cmake -S . -B "$lacon_build_dir" -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build "$lacon_build_dir" -j2
+"$lacon_build_dir/png"                    # встроенный PNG из памяти
+"$lacon_build_dir/png" picture.png /tmp/lacon-png.ppm
+```
+
+Пример декодирует PNG, рисует его существующим Image на чёрном фоне и по желанию
+сохраняет результат в PPM. Трансформации и recolor отмечены в TODO как будущая
+работа; в этом блоке они не реализованы.

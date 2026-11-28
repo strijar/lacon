@@ -13,6 +13,8 @@
 - [x] Label + FreeType: UTF-8, Wrap/Clip, измерение и A8-глифы через draw tasks — реализация принята.
 - [x] Pointer input + Button: SDL-мышь, события/состояния, безопасное удаление цели и разделение SDL-вывода/ввода и общий интерфейс EventLoop — реализация принята.
 - [x] Image из памяти: borrowed DrawBuffer, RGB888/XRGB8888/ARGB8888, native-size center, clipping, opacity, draw task и software renderer — реализация принята. PNG/файлы и трансформации не входят в блок.
+- [x] PNG из файла и памяти через libpng в owned DrawBuffer, PNG-значок в примере Button — реализация принята.
+- [ ] Image: трансформации и recolor — отложены до отдельного задания.
 - [ ] Малый эксперимент с автоматической генерацией Python API до массового переноса виджетов.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 

@@ -1,3 +1,6 @@
+#include "icon_png.hpp"
+#include "draw/png.hpp"
+#include "widgets/image.hpp"
 #include "widgets/button.hpp"
 #include "widgets/label.hpp"
 #include "drivers/sdl_pointer_input.hpp"
@@ -15,13 +18,13 @@ using namespace lacon;
 
 class Window : public Object {
   public:
-    explicit Window(const Font &font) noexcept {
+    Window(const Font &font, const DrawBuffer &icon) noexcept {
         set_clickable(false);
         ready_ = set_size(640, 240) && set_local_style(StyleProperty::TextFont, &font) &&
                  set_local_style(StyleProperty::TextColor, Color::hex(0xffffff)) &&
                  set_local_style(StyleProperty::BgColor, Color::hex(0x101923)) &&
                  set_local_style(StyleProperty::BgOpacity, 255);
-        button_ = make_button(32, "Click");
+        button_ = make_button(32, "Click", &icon);
 
         Button *reset = make_button(224, "Reset");
         Button *disabled = make_button(416, "Disabled");
@@ -43,7 +46,7 @@ class Window : public Object {
     }
 
   private:
-    Button *make_button(int32_t x, const char *text) noexcept {
+    Button *make_button(int32_t x, const char *text, const DrawBuffer *icon = nullptr) noexcept {
         auto *button = new (std::nothrow) Button(this);
 
         if (!button)
@@ -56,10 +59,20 @@ class Window : public Object {
             !button->set_local_style(StyleProperty::BgColor, Color::hex(0x2463a0)) ||
             !button->set_local_style(StyleProperty::BgColor, Color::hex(0x169b77), { Part::Main, State::Pressed }) ||
             !button->set_local_style(StyleProperty::BgColor, Color::hex(0x45505c), { Part::Main, State::Disabled }) ||
-            !label->set_position(8, 10) || !label->set_size(144, 36) ||
+            !label->set_position(icon ? 44 : 8, 10) || !label->set_size(icon ? 108 : 144, 36) ||
             !label->set_local_style(StyleProperty::TextAlign, int32_t(TextAlign::Center)) ||
             !label->set_text(text))
             return nullptr;
+
+        if (icon) {
+            auto *image = new (std::nothrow) Image(button);
+
+            if (!image || !image->set_position(12, 16) || !image->set_size(24, 24) || !image->set_source(icon))
+                return nullptr;
+
+            // Image is nonclickable: pointer events still target the Button.
+        }
+
         return button;
     }
 
@@ -83,26 +96,8 @@ class Window : public Object {
     bool     callbacks_ok_ = true;
 };
 
-int main(int argc, char **argv) {
-    unsigned frame_limit = 0;
-
-    if (argc != 2) {
-        char      *end = nullptr;
-        const long count = argc == 4 ? std::strtol(argv[3], &end, 10) : 0;
-
-        if (argc != 4 || std::strcmp(argv[2], "--frames") != 0 || !end || *end || count < 1 || count > 1000000) {
-            std::fprintf(stderr, "Usage: %s FONT.ttf [--frames 1..1000000]\n", argv[0]);
-            return 1;
-        }
-        frame_limit = unsigned(count);
-    }
-
-    Font font(argv[1], 24);
-
-    if (!font.valid())
-        return 1;
-
-    Window     root(font);
+static int run(const Font &font, const DrawBuffer &icon, unsigned frame_limit) {
+    Window     root(font, icon);
     DrawBuffer buffer;
 
     if (!root.ready() || !buffer.allocate(640, 240, ColorFormat::XRGB8888))
@@ -137,4 +132,35 @@ int main(int argc, char **argv) {
 
     std::puts("button example: OK");
     return 0;
+}
+
+int main(int argc, char **argv) {
+    unsigned frame_limit = 0;
+
+    if (argc != 2) {
+        char      *end = nullptr;
+        const long count = argc == 4 ? std::strtol(argv[3], &end, 10) : 0;
+
+        if (argc != 4 || std::strcmp(argv[2], "--frames") != 0 || !end || *end || count < 1 || count > 1000000) {
+            std::fprintf(stderr, "Usage: %s FONT.ttf [--frames 1..1000000]\n", argv[0]);
+            return 1;
+        }
+        frame_limit = unsigned(count);
+    }
+
+    Font font(argv[1], 24);
+
+    if (!font.valid())
+        return 1;
+
+    // Decode once. The entire Window tree is destroyed before the buffer is freed.
+    DrawBuffer *icon = decode_png(button_icon_png, sizeof(button_icon_png) - 1);
+
+    if (!icon)
+        return 1;
+
+    const int result = run(font, *icon, frame_limit);
+
+    delete icon;
+    return result;
 }
