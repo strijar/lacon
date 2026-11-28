@@ -1,7 +1,8 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * src/draw/sw/lv_draw_sw.c, lv_draw_sw_fill.c, lv_draw_sw_line.c;
  * src/draw/sw/blend/lv_draw_sw_blend.c, lv_draw_sw_blend_to_rgb888.c,
- * lv_draw_sw_blend_to_argb8888.c; src/misc/lv_color_op.c (mix32). */
+ * lv_draw_sw_blend_to_argb8888.c; src/misc/lv_color_op.c (mix32);
+ * src/draw/lv_draw_label.c, src/draw/sw/lv_draw_sw_letter.c (A8 glyphs). */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -14,6 +15,7 @@
  */
 
 #include "draw_private.hpp"
+#include "draw_label_private.hpp"
 #include "core/math.hpp"
 
 namespace lacon {
@@ -93,6 +95,91 @@ static void blend_fill(DrawBuffer &buffer, const Area &bounds, const DrawTask &t
     }
 }
 
+// LVGL A8 mask + solid text color, intersected before deriving row pointers.
+static void blend_glyph(DrawBuffer &buffer, const Area &bounds, const Area &clip, const Glyph &glyph, int64_t left, int64_t top, Color color, uint8_t opacity) noexcept {
+    if (!glyph.bitmap || !glyph.width || !glyph.height)
+        return;
+
+    const int64_t right = left + glyph.width - 1;
+    const int64_t bottom = top + glyph.height - 1;
+
+    if (right < clip.x1 || left > clip.x2 || bottom < clip.y1 || top > clip.y2)
+        return;
+
+    const int32_t x1 = int32_t(left < clip.x1 ? clip.x1 : left);
+    const int32_t y1 = int32_t(top < clip.y1 ? clip.y1 : top);
+    const int32_t x2 = int32_t(right > clip.x2 ? clip.x2 : right);
+    const int32_t y2 = int32_t(bottom > clip.y2 ? clip.y2 : bottom);
+    const uint8_t pixel_bytes = bytes_per_pixel(buffer.format());
+    const bool    argb = buffer.format() == ColorFormat::ARGB8888;
+
+    for (int32_t y = y1; y <= y2; ++y) {
+        const uint8_t *mask = glyph.bitmap + (y - top) * glyph.pitch + (x1 - left);
+        uint8_t       *pixel = buffer.pixel(uint32_t(x1 - bounds.x1), uint32_t(y - bounds.y1));
+
+        for (int32_t x = x1; x <= x2; ++x) {
+            const uint8_t alpha = opacity >= 253 ? *mask : uint8_t((uint32_t(*mask) * opacity) >> 8);
+
+            if (alpha >= 253) {
+                pixel[0] = color.blue;
+                pixel[1] = color.green;
+                pixel[2] = color.red;
+                if (argb)
+                    pixel[3] = alpha;
+            } else if (argb) {
+                if (alpha > 2 || pixel[3] <= 2)
+                    mix_argb(pixel, color, alpha);
+            } else if (alpha != 0) {
+                mix_rgb(pixel, color, alpha);
+            }
+            ++mask;
+            pixel += pixel_bytes;
+        }
+    }
+}
+
+static bool render_text(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept {
+    const TextDescriptor &d = task.text;
+    const char           *text = d.text;
+    int64_t               y = task.area.y1;
+
+    while (*text && y <= task.clip.y2) {
+        TextLine line;
+
+        if (!text_line(d, text, task.area.width(), line))
+            return false;
+
+        int64_t x = task.area.x1;
+
+        if (d.align == TextAlign::Center)
+            x += (task.area.width() - line.width) / 2;
+        else if (d.align == TextAlign::Right)
+            x += task.area.width() - line.width;
+
+        std::size_t offset = 0;
+
+        while (offset < line.length) {
+            const uint32_t letter = text_next(text, offset);
+            std::size_t    next_offset = offset;
+            const uint32_t next = text_next(text, next_offset);
+            Glyph          glyph;
+
+            if (!d.font->glyph(letter, next, glyph, true))
+                return false;
+            // LVGL baseline formula, including negative bearings and descenders.
+            const int64_t left = x + glyph.offset_x;
+            const int64_t top = y + d.font->line_height() - d.font->base_line() - glyph.height - glyph.offset_y;
+
+            blend_glyph(buffer, bounds, task.clip, glyph, left, top, d.color, d.opacity);
+            if (glyph.advance > 0)
+                x += int64_t(glyph.advance) + d.letter_space;
+        }
+        text += line.length;
+        y += int64_t(d.font->line_height()) + d.line_space;
+    }
+    return true;
+}
+
 bool render_software(Layer &layer) noexcept {
     if (!layer.valid())
         return false;
@@ -111,6 +198,13 @@ bool render_software(Layer &layer) noexcept {
                 // The axis-aligned LVGL line path is a filled rectangle with exact
                 // endpoint/width bounds, computed when the line task was created.
                 blend_fill(layer.buffer_, layer.bounds_, *task, task->line.color, task->line.opacity);
+                break;
+
+            case DrawTaskType::Text:
+                if (!render_text(layer.buffer_, layer.bounds_, *task)) {
+                    layer.discard();
+                    return false;
+                }
                 break;
         }
 

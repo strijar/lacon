@@ -13,7 +13,7 @@
 - `lvgl/` — оригинальная LVGL, подключаемая разработчиком; только для чтения.
 - `src/` — исключительно исходники Lacon.
 - `examples/` — небольшие самостоятельные примеры публичного C++ API.
-- `CMakeLists.txt` — простая сборка библиотеки и примеров Object, Event, Foundation, Style, DrawBuffer, Draw и Display; команды и зависимости — в STATUS.md.
+- `CMakeLists.txt` — простая сборка библиотеки и примеров Object, Event, Foundation, Style, DrawBuffer, Draw, Display и Label/FreeType; команды и зависимости — в STATUS.md.
 
 Каталоги и файлы создаются только по мере необходимости. Сборка Lacon не должна зависеть от дерева LVGL. Правила работы — AGENTS.md, функциональный ориентир — REQUIREMENTS.md, порядок разработки — TODO.md, текущее состояние — STATUS.md.
 
@@ -59,3 +59,42 @@ receiver нельзя обращаться к его полям, включая 
 `stop()` прекращает следующие вызовы этого события; `send_event()` возвращает
 признак жизни источника. Пример `examples/events/main.cpp` показывает методы окна,
 симметричную отписку, callback/context, вложенный обход и удаление родителя источника.
+
+## Label и FreeType
+
+Для сборки теперь требуется FreeType development package (например, `libfreetype6-dev`).
+CMake находит системную библиотеку через `find_package(Freetype REQUIRED)`;
+исходники FreeType и шрифты в репозиторий не копируются. Проверено с FreeType 2.10.4.
+Оригинальный bitmap-формат LVGL не поддерживается.
+
+`Font(font_path, 24)` владеет FreeType face фиксированного размера; после создания
+нужно проверить `valid()`. `Label::set_font(font)` заимствует ресурс, поэтому Font
+должен пережить Label и все задачи рисования. Можно задать наследуемый
+`StyleProperty::TextFont` через shared/local Style. Шрифта по умолчанию нет:
+непустой Label без Font возвращает ошибку при рисовании, Display сохраняет запрос
+перерисовки для повторной попытки.
+
+Label копирует текст через `set_text()`, поддерживает UTF-8, Wrap/Clip, Left/Center/Right
+(Auto = Left), цвет, прозрачность, неотрицательные межбуквенные/межстрочные интервалы
+и padding. Геометрия задаётся явно; `text_size()` измеряет текст с padding, но не
+меняет размеры. Размер шрифта — 1..4096 пикселей. Используются scalable Unicode
+шрифты, face 0, grayscale A8 и кернинг; неподдержанный символ рисуется как `.notdef`.
+Нет shaping/BiDi, цветных emoji, fallback, декораций, анимации, автоматических размеров
+и кэша глифов. Растеризацию выполняет FreeType, размещение и смешивание — логика LVGL.
+
+Пример без оконной системы принимает путь к установленному TTF/OTF, необязательный
+второй аргумент сохраняет изображение PPM. Команды после сборки, с переменной
+`lacon_build_dir` из инструкции выше:
+
+```sh
+font_path=/path/to/font.ttf
+"$lacon_build_dir/label" "$font_path" /tmp/lacon-label.ppm
+"$lacon_build_dir/sdl_example" --font "$font_path"
+# Конечный прогон без окна:
+SDL_VIDEODRIVER=dummy "$lacon_build_dir/sdl_example" --font "$font_path" --frames 120
+```
+
+Для кириллицы выберите шрифт с соответствующими символами, например Noto Sans.
+FreeType может выделять память при создании Font, измерении и растеризации;
+ошибки возвращаются через `valid()`/`bool`. Текст и Font в прямом `Layer::text()`
+заимствованы до завершения render/discard; менять или уничтожать их раньше нельзя.

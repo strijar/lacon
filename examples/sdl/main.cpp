@@ -1,6 +1,7 @@
 #include "drivers/sdl_window.hpp"
 #include "display/display.hpp"
 #include "core/object.hpp"
+#include "widgets/label.hpp"
 
 #include <SDL.h>
 #include <cstdio>
@@ -58,15 +59,25 @@ int main(int argc, char **argv) {
 
     unsigned frame_limit = 0; // Interactive by default; finite mode for headless runs.
 
-    if (argc != 1) {
-        char      *end = nullptr;
-        const long count = argc == 3 ? std::strtol(argv[2], &end, 10) : 0;
-
-        if (argc != 3 || std::strcmp(argv[1], "--frames") != 0 || !end || *end || count < 1 || count > 1000000) {
-            std::fprintf(stderr, "Usage: %s [--frames 1..1000000]\n", argv[0]);
+    const char *font_path = nullptr;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--font") == 0 && i + 1 < argc) {
+            font_path = argv[++i];
+        } else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
+            char      *end = nullptr;
+            const long count = std::strtol(argv[++i], &end, 10);
+            if (!end || *end || count < 1 || count > 1000000)
+                return 1;
+            frame_limit = unsigned(count);
+        } else {
+            std::fprintf(stderr, "Usage: %s [--frames 1..1000000] [--font FONT.ttf]\n", argv[0]);
             return 1;
         }
-        frame_limit = unsigned(count);
+    }
+    Font font(font_path, 24); // Borrowed by Label; outlives the tree. Optional in this example.
+    if (font_path && !font.valid()) {
+        std::fprintf(stderr, "Cannot load font: %s\n", font_path);
+        return 1;
     }
 
     DrawBuffer buffer;
@@ -85,6 +96,15 @@ int main(int argc, char **argv) {
         !moving->set_position(48, 132) || !moving->set_size(112, 96) || !background(*moving, 0x14b8a6) ||
         !overlay->set_position(296, 88) || !overlay->set_size(160, 184) || !background(*overlay, 0xf59e0b, 160))
         return 1;
+
+    if (font.valid()) {
+        auto *title = new (std::nothrow) Label(&root);
+        if (!title || !title->set_position(40, 40) || !title->set_size(560, 72) ||
+            !title->set_font(font) ||
+            !title->set_local_style(StyleProperty::TextColor, Color::hex(0xffffff)) ||
+            !title->set_text(u8"Lacon — FreeType\nТекст поверх software renderer"))
+            return 1;
+    }
 
     SdlWindow window("Lacon — software draw / SDL2 — Esc to close", 640, 360);
 

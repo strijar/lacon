@@ -4,6 +4,8 @@
 #define LACON_DRAW_DRAW_HPP
 
 #include "draw_buffer.hpp"
+#include "core/style.hpp"
+#include "font/font.hpp"
 
 namespace lacon {
 
@@ -20,11 +22,30 @@ struct LineDescriptor {
     uint8_t opacity = 255;
 };
 
+// Borrowed text/font must remain unchanged and alive until render/discard.
+// UTF-8, left-to-right. Nonnegative spacing; Auto alignment means Left.
+struct TextDescriptor {
+    const char *text = "";
+    const Font *font = nullptr;
+    Color       color;
+    uint8_t     opacity = 255;
+    int32_t     letter_space = 0;
+    int32_t     line_space = 0;
+    TextAlign   align = TextAlign::Left;
+    bool        wrap = true;
+};
+
+// LVGL line measurement, including a final empty line after a newline.
+// False on invalid parameters, FreeType failure or coordinate overflow;
+// result unchanged. Empty text has width 0 and one font line of height.
+bool measure_text(const TextDescriptor &descriptor, int32_t width, Size &result) noexcept;
+
 struct DrawTask;
 class Layer;
 
 // One synchronous software draw unit. Consumes tasks in submission order,
-// releases each finished task, allocates nothing. False for an invalid layer.
+// releases each finished task. Text rendering may allocate inside FreeType.
+// False on invalid layer or render failure; remaining tasks are discarded.
 // Destination must contain initialized pixels before translucent drawing.
 
 bool render_software(Layer &layer) noexcept;
@@ -75,6 +96,10 @@ class Layer {
     // widths toward the negative perpendicular direction. No rounded caps.
 
     bool line(const LineDescriptor &descriptor) noexcept;
+
+    // One text task; glyphs are rasterized synchronously during render_software.
+    // FreeType may allocate during rendering. Failure propagates to Display retry.
+    bool text(const Area &area, const TextDescriptor &descriptor) noexcept;
     bool has_tasks() const noexcept {
         return head_ != nullptr;
     }

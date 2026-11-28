@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+find_package(Freetype REQUIRED)
+
 add_library(lacon STATIC
     src/core/object.cpp
     src/core/event.cpp
@@ -18,7 +20,11 @@ add_library(lacon STATIC
     src/draw/draw_buffer.cpp
     src/draw/draw.cpp
     src/draw/draw_sw.cpp
+    src/draw/draw_label.cpp
+    src/font/font.cpp
+    src/widgets/label.cpp
 )
+target_link_libraries(lacon PUBLIC Freetype::Freetype)
 target_include_directories(lacon PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(lacon PUBLIC -fno-exceptions -fno-rtti)
 target_compile_options(lacon PRIVATE -Wall -Wextra -Wpedantic)
@@ -63,3 +69,7 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_link_libraries(sdl_example PRIVATE lacon_sdl)
     target_compile_options(sdl_example PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+add_executable(label examples/label/main.cpp)
+target_link_libraries(label PRIVATE lacon)
+target_compile_options(label PRIVATE -Wall -Wextra -Wpedantic)

@@ -13,6 +13,7 @@
  */
 
 #include "draw_private.hpp"
+#include "draw_label_private.hpp"
 #include "core/math.hpp"
 
 #include <new>
@@ -119,6 +120,21 @@ bool Layer::line(const LineDescriptor &descriptor) noexcept {
     if (!task)
         return false;
 
+    append(task);
+    return true;
+}
+
+bool Layer::text(const Area &area, const TextDescriptor &descriptor) noexcept {
+    if (!valid() || !valid_area(area) || !text_descriptor_valid(descriptor))
+        return false;
+
+    Area clip;
+
+    if (descriptor.opacity <= 2 || !*descriptor.text || !area.intersect(clip_, clip))
+        return true;
+    auto *task = new (std::nothrow) DrawTask(area, clip, descriptor);
+    if (!task)
+        return false;
     append(task);
     return true;
 }

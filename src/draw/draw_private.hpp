@@ -8,11 +8,12 @@ namespace lacon {
 
 enum class DrawTaskType {
     Fill,
-    Line
+    Line,
+    Text
 };
 
 // Descriptor and task share a single allocation, as in lv_draw_add_task.
-// Only the descriptor selected by type is active; both are trivially destructible.
+// Only the descriptor selected by type is active; all are trivially destructible.
 struct DrawTask {
     DrawTask    *next = nullptr;
     DrawTaskType type;
@@ -21,6 +22,7 @@ struct DrawTask {
     union {
         FillDescriptor fill;
         LineDescriptor line;
+        TextDescriptor text;
     };
 
     DrawTask(Area area, Area clip, const FillDescriptor &descriptor) noexcept
@@ -29,6 +31,10 @@ struct DrawTask {
 
     DrawTask(Area area, Area clip, const LineDescriptor &descriptor) noexcept
         : type(DrawTaskType::Line), area(area), clip(clip), line(descriptor) {
+    }
+
+    DrawTask(Area area, Area clip, const TextDescriptor &descriptor) noexcept
+        : type(DrawTaskType::Text), area(area), clip(clip), text(descriptor) {
     }
 };
 

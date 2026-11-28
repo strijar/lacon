@@ -204,7 +204,7 @@ constexpr StylePropertyFlag operator|(StylePropertyFlag a, StylePropertyFlag b) 
 StyleValueType    style_property_type(StyleProperty property) noexcept;
 StylePropertyFlag style_property_flags(StyleProperty property) noexcept;
 
-// Invalid property returns number 0. TextFont defaults to nullptr until Font exists.
+// Invalid property returns number 0. TextFont borrows const Font*; nullptr default means no font selected.
 StyleValue style_default_value(StyleProperty property) noexcept;
 
 // Values for the corresponding numeric properties; combine masks with integer OR.
