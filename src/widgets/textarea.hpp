@@ -1,4 +1,4 @@
-// LVGL single-line Textarea adaptation; provenance and MIT notice: textarea.cpp.
+// LVGL Textarea adaptation; provenance and MIT notice: textarea.cpp.
 
 #ifndef LACON_WIDGETS_TEXTAREA_HPP
 #define LACON_WIDGETS_TEXTAREA_HPP
@@ -10,7 +10,8 @@
 namespace lacon {
 
 // Owns editable UTF-8. Cursor positions count Unicode scalars, not bytes/graphemes.
-// One line, LTR/left aligned; no selection, password, clipboard, IME preedit or blink.
+// LTR/left aligned; no selection, clipboard, IME preedit or blink.
+// Password is visual masking only; text() still returns the original plaintext.
 // Text uses Main styles; the thin cursor uses Cursor Width (minimum 1) and rectangle styles.
 
 class Textarea : public Object {
@@ -39,8 +40,24 @@ class Textarea : public Object {
     void set_cursor_position(uint32_t position) noexcept;
     bool set_font(const Font &font) noexcept; // Borrowed, as for Label.
 
+    // Default true. Enabling one-line with existing newlines is rejected without
+    // losing text; replace/clear it first. Mode changes do not emit ValueChanged.
+
+    bool set_one_line(bool enabled) noexcept;
+    bool one_line() const noexcept {
+        return one_line_;
+    }
+
+    // Immediate '*' masking, including newline characters; one star per scalar.
+    // Failure preserves the mode/text/cursor. No timed reveal or secure storage.
+
+    bool set_password_mode(bool enabled) noexcept;
+    bool password_mode() const noexcept {
+        return password_;
+    }
+
     // nullptr is empty. CR/LF are discarded for the one-line mode. Malformed
-    // UTF-8 and other control characters are rejected. Source may alias text().
+    // UTF-8 and other control characters are rejected. Multiline normalizes CR/CRLF to LF. Source may alias text().
     // Failure before committing preserves text/cursor. Successful changes emit
     // ValueChanged, including programmatic changes; no-op edits emit nothing.
     // False means rejection/allocation failure OR deletion in the callback.
@@ -58,13 +75,20 @@ class Textarea : public Object {
     bool        replace(uint32_t first, uint32_t last, const char *insert) noexcept;
     std::size_t byte_position(uint32_t position) const noexcept;
     bool        descriptor(TextDescriptor &d) const noexcept;
-    bool        geometry(TextDescriptor &d, Area &content, int32_t &cursor_x, int32_t &offset) const noexcept;
+    bool        geometry(TextDescriptor &d, Area &content, Point &cursor, Point &offset) const noexcept;
+    bool        locate(const TextDescriptor &d, int32_t width, Point &position) const noexcept;
+    bool        hit_position(const TextDescriptor &d, int32_t width, Point point, uint32_t &index) const noexcept;
+    void        move_vertical(bool down) noexcept;
     bool        advance(const TextDescriptor &d, std::size_t &byte, int32_t &width) const noexcept;
     void        place_cursor(Point point) noexcept;
 
-    char       *text_ = nullptr;
-    uint32_t    length_ = 0;
-    uint32_t    cursor_ = 0;
+    char    *text_ = nullptr;
+    char    *mask_ = nullptr;
+    uint32_t length_ = 0;
+    uint32_t cursor_ = 0;
+    int32_t  preferred_x_ = -1;
+    bool     one_line_ = true;
+    bool     password_ = false;
 };
 
 } // namespace lacon

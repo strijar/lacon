@@ -1,8 +1,8 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
- * widgets/textarea/lv_textarea.c (one-line edits, Key, cursor visibility/drawing),
+ * widgets/textarea/lv_textarea.c (edits, password masking, Key, cursor visibility/drawing),
  * widgets/label/lv_label.c (letter position/hit) and misc/lv_text.c (byte spans).
- * Uses existing text tasks directly; no extra child object is needed for one line.
- * No multiline, selection, password, placeholder, insert filters or animations. */
+ * Uses existing text tasks and LVGL line breaking directly, without a child Label.
+ * No selection, placeholder, insert filters, animations or timed password reveal. */
 
 /*
  * MIT licence
@@ -32,13 +32,59 @@ Textarea::Textarea(Object *parent) noexcept
 
 Textarea::~Textarea() noexcept {
     delete[] text_;
+    delete[] mask_;
 }
 
 bool Textarea::set_font(const Font &font) noexcept {
-    return font.valid() && set_local_style(StyleProperty::TextFont, &font);
+    if (!font.valid() || !set_local_style(StyleProperty::TextFont, &font))
+        return false;
+
+    preferred_x_ = -1;
+    return true;
+}
+
+bool Textarea::set_one_line(bool enabled) noexcept {
+    if (enabled == one_line_)
+        return true;
+
+    if (enabled && std::strchr(text(), '\n'))
+        return false;
+
+    one_line_ = enabled;
+    preferred_x_ = -1;
+    invalidate();
+
+    return true;
+}
+
+bool Textarea::set_password_mode(bool enabled) noexcept {
+    if (enabled == password_)
+        return true;
+
+    char *mask = nullptr;
+
+    if (enabled) {
+        if (uint64_t(length_) + 1 > uint64_t(PTRDIFF_MAX))
+            return false;
+        mask = new (std::nothrow) char[std::size_t(length_) + 1];
+        if (!mask)
+            return false;
+
+        std::memset(mask, '*', length_);
+        mask[length_] = 0;
+    }
+
+    delete[] mask_;
+    mask_ = mask;
+    password_ = enabled;
+    preferred_x_ = -1;
+    invalidate();
+
+    return true;
 }
 
 void Textarea::set_cursor_position(uint32_t position) noexcept {
+    preferred_x_ = -1;
     position = position > length_ ? length_ : position;
     if (position == cursor_)
         return;
@@ -69,8 +115,17 @@ bool Textarea::replace(uint32_t first, uint32_t last, const char *insert) noexce
         if (!text_next_valid(insert, byte, c))
             return false;
 
-        if (c == '\r' || c == '\n')
+        if (c == '\r' || c == '\n') {
+            if (one_line_)
+                continue;
+            if (c == '\r' && insert[byte] == '\n')
+                ++byte;
+            ++added_bytes;
+            if (added_chars == UINT32_MAX)
+                return false;
+            ++added_chars;
             continue;
+        }
         if (c < 32 || (c >= 127 && c < 160) || added_chars == UINT32_MAX)
             return false;
         added_bytes += byte - start;
@@ -103,19 +158,40 @@ bool Textarea::replace(uint32_t first, uint32_t last, const char *insert) noexce
         const std::size_t start = byte;
         const uint32_t    c = text_next(insert, byte);
 
-        if (c == '\r' || c == '\n')
+        if (c == '\r' || c == '\n') {
+            if (one_line_)
+                continue;
+            if (c == '\r' && insert[byte] == '\n')
+                ++byte;
+            copy[write++] = '\n';
             continue;
+        }
         std::memcpy(copy + write, insert + start, byte - start);
         write += byte - start;
     }
 
     std::memcpy(copy + write, text() + end, old_size - end + 1);
 
-    const bool changed = std::strcmp(copy, text()) != 0;
+    const bool     changed = std::strcmp(copy, text()) != 0;
+    const uint32_t new_length = length_ - (last - first) + added_chars;
+    char          *mask = nullptr;
 
+    if (password_) {
+        mask = new (std::nothrow) char[std::size_t(new_length) + 1];
+        if (!mask) {
+            delete[] copy;
+            return false;
+        }
+        std::memset(mask, '*', new_length);
+        mask[new_length] = 0;
+    }
+
+    delete[] mask_;
+    mask_ = mask;
     delete[] text_;
     text_ = copy;
-    length_ = length_ - (last - first) + added_chars;
+    length_ = new_length;
+    preferred_x_ = -1;
     cursor_ = first + added_chars;
     invalidate();
     return !changed || send_event(EventCode::ValueChanged);
@@ -138,21 +214,22 @@ bool Textarea::delete_char_forward() noexcept {
 }
 
 bool Textarea::descriptor(TextDescriptor &d) const noexcept {
-    d.text = text();
+    d.text = password_ ? mask_ : text();
     d.font = static_cast<const Font *>(style_value(StyleProperty::TextFont).pointer);
     d.color = style_value(StyleProperty::TextColor).color;
     d.opacity = uint8_t(clamp(style_value(StyleProperty::TextOpacity).number, 0, 255));
     if (draw_opacity() < 253)
         d.opacity = uint8_t((uint32_t(d.opacity) * draw_opacity()) >> 8);
     d.letter_space = style_value(StyleProperty::TextLetterSpace).number;
-    d.wrap = false;
+    d.line_space = style_value(StyleProperty::TextLineSpace).number;
+    d.wrap = !one_line_;
     return text_descriptor_valid(d);
 }
 
 bool Textarea::advance(const TextDescriptor &d, std::size_t &byte, int32_t &width) const noexcept {
-    const uint32_t c = text_next(text(), byte);
+    const uint32_t c = text_next(d.text, byte);
     std::size_t    next_byte = byte;
-    const uint32_t next = text_next(text(), next_byte);
+    const uint32_t next = text_next(d.text, next_byte);
     Glyph          glyph;
 
     if (!d.font->glyph(c, next, glyph))
@@ -166,7 +243,52 @@ bool Textarea::advance(const TextDescriptor &d, std::size_t &byte, int32_t &widt
     return true;
 }
 
-bool Textarea::geometry(TextDescriptor &d, Area &content, int32_t &cursor_x, int32_t &offset) const noexcept {
+// Use exactly the renderer's line boundaries, including consumed wrap spaces.
+bool Textarea::locate(const TextDescriptor &d, int32_t width, Point &position) const noexcept {
+    std::size_t target = 0;
+
+    for (uint32_t i = 0; i < cursor_; ++i)
+        text_next(d.text, target);
+
+    std::size_t   start = 0;
+    int64_t       y = 0;
+    const int64_t unit = int64_t(d.font->line_height()) + d.line_space;
+
+    if (unit > coord_max)
+        return false;
+    while (d.text[start]) {
+        TextLine line;
+
+        if (!text_line(d, d.text + start, width, line))
+            return false;
+
+        const std::size_t end = start + line.length;
+
+        if (target < end || (!d.text[end] && d.text[end - 1] != '\n'))
+            break;
+        start = end;
+        y += unit;
+        if (y > coord_max)
+            return false;
+    }
+
+    int64_t x = 0;
+
+    while (start < target) {
+        int32_t step;
+
+        if (!advance(d, start, step))
+            return false;
+        x += step;
+        if (x > coord_max)
+            return false;
+    }
+
+    position = { int32_t(x), int32_t(y) };
+    return true;
+}
+
+bool Textarea::geometry(TextDescriptor &d, Area &content, Point &cursor, Point &offset) const noexcept {
     if (!descriptor(d))
         return false;
 
@@ -180,59 +302,127 @@ bool Textarea::geometry(TextDescriptor &d, Area &content, int32_t &cursor_x, int
     content.x2 -= right;
     content.y1 += top;
     content.y2 -= bottom;
-    cursor_x = 0;
-    offset = 0;
+    cursor = {};
+    offset = {};
     if (content.empty())
         return true;
 
-    std::size_t byte = 0;
-    int64_t     x = 0;
+    if (!locate(d, content.width(), cursor))
+        return false;
 
-    for (uint32_t i = 0; i < cursor_; ++i) {
-        int32_t step;
+    // LVGL cursor reveal, with no animation. Keep line width unchanged when wrapping.
 
-        if (!advance(d, byte, step))
+    if (one_line_)
+        offset.x = max(0, cursor.x - content.width() + min(content.width(), d.font->line_height()));
+
+    offset.y = max(0, cursor.y - content.height() + min(content.height(), d.font->line_height()));
+    return true;
+}
+
+bool Textarea::hit_position(const TextDescriptor &d, int32_t width, Point point, uint32_t &index) const noexcept {
+    std::size_t   start = 0;
+    uint32_t      first = 0;
+    int64_t       y = 0;
+    const int64_t unit = int64_t(d.font->line_height()) + d.line_space;
+
+    if (unit > coord_max)
+        return false;
+
+    TextLine line;
+
+    while (d.text[start]) {
+        if (!text_line(d, d.text + start, width, line))
             return false;
-        x += step;
-        if (x > coord_max)
+
+        const std::size_t end = start + line.length;
+
+        if (point.y < y + unit || (!d.text[end] && d.text[end - 1] != '\n'))
+            break;
+
+        while (start < end) {
+            text_next(d.text, start);
+            ++first;
+        }
+
+        y += unit;
+        if (y > coord_max)
             return false;
     }
 
-    cursor_x = int32_t(x);
+    if (!d.text[start]) {
+        index = first;
+        return true;
+    }
 
-    // LVGL one-line scroll_to_cursor: reserve one font height to the right.
+    const std::size_t end = start + line.length;
 
-    offset = max(0, cursor_x - content.width() + min(content.width(), d.font->line_height()));
+    index = first;
+
+    int64_t x = 0;
+
+    while (start < end && d.text[start] != '\n') {
+        int32_t step;
+
+        if (!advance(d, start, step))
+            return false;
+
+        if (point.x < x + (step + 1) / 2)
+            return true;
+        x += step;
+        ++index;
+    }
+
+    // A soft-wrap boundary belongs to the next visual line. Stay on this line
+    // when clicking beyond its right edge or navigating vertically to a short row.
+
+    if (start == end && d.text[end] && d.text[end - 1] != '\n' && index > first)
+        --index;
     return true;
 }
 
 void Textarea::place_cursor(Point point) noexcept {
     TextDescriptor d;
     Area           content;
-    int32_t        cursor_x, offset;
+    Point          cursor, offset;
 
-    if (!geometry(d, content, cursor_x, offset) || content.empty())
+    if (!geometry(d, content, cursor, offset) || content.empty())
         return;
 
-    const int64_t hit = int64_t(point.x) - content.x1 + offset;
-    std::size_t   byte = 0;
-    int64_t       x = 0;
-    uint32_t      index = 0;
+    const int64_t x = int64_t(point.x) - content.x1 + offset.x;
+    const int64_t y = int64_t(point.y) - content.y1 + offset.y;
+    uint32_t      index;
 
-    // LVGL label hit testing: pick the nearest insertion point within a glyph.
+    if (x < coord_min || x > coord_max || y < coord_min || y > coord_max)
+        return;
+    if (hit_position(d, content.width(), { int32_t(x), int32_t(y) }, index))
+        set_cursor_position(index);
+}
 
-    while (index < length_) {
-        int32_t step;
+void Textarea::move_vertical(bool down) noexcept {
+    if (one_line_)
+        return;
 
-        if (!advance(d, byte, step))
-            return;
-        if (hit < x + (step + 1) / 2)
-            break;
-        x += step;
-        ++index;
-    }
+    TextDescriptor d;
+    Area           content;
+    Point          cursor, offset;
+    Size           size;
 
+    if (!geometry(d, content, cursor, offset) || content.empty() || !measure_text(d, content.width(), size))
+        return;
+
+    const int32_t unit = d.font->line_height() + d.line_space;
+    const int64_t y = int64_t(cursor.y) + (down ? unit : -unit);
+
+    if (y < 0 || y >= size.height)
+        return;
+
+    const int32_t goal = preferred_x_ < 0 ? cursor.x : preferred_x_;
+    uint32_t      index;
+
+    if (!hit_position(d, content.width(), { goal, int32_t(y) }, index))
+        return;
     set_cursor_position(index);
+    preferred_x_ = goal;
 }
 
 void Textarea::on_event(Event &event) noexcept {
@@ -253,6 +443,10 @@ void Textarea::on_event(Event &event) noexcept {
         set_cursor_position(cursor_ ? cursor_ - 1 : 0);
     else if (key == uint32_t(Key::Right))
         set_cursor_position(cursor_ < length_ ? cursor_ + 1 : length_);
+    else if (key == uint32_t(Key::Up))
+        move_vertical(false);
+    else if (key == uint32_t(Key::Down))
+        move_vertical(true);
     else if (key == uint32_t(Key::Home))
         set_cursor_position(0);
     else if (key == uint32_t(Key::End))
@@ -261,9 +455,12 @@ void Textarea::on_event(Event &event) noexcept {
         delete_char();
     else if (key == uint32_t(Key::Delete))
         delete_char_forward();
-    else if (key == uint32_t(Key::Enter))
-        send_event(EventCode::Ready);
-    else if (key >= 32 && !(key >= 127 && key < 160)) {
+    else if (key == uint32_t(Key::Enter)) {
+        if (one_line_)
+            send_event(EventCode::Ready);
+        else
+            add_text("\n");
+    } else if (key >= 32 && !(key >= 127 && key < 160)) {
         char utf8[5];
 
         if (text_encode(key, utf8))
@@ -279,9 +476,9 @@ bool Textarea::on_draw(Layer &layer) const noexcept {
 
     TextDescriptor d;
     Area           content;
-    int32_t        cursor_x, offset;
+    Point          cursor, offset;
 
-    if (!geometry(d, content, cursor_x, offset))
+    if (!geometry(d, content, cursor, offset))
         return false;
 
     if (content.empty())
@@ -293,14 +490,16 @@ bool Textarea::on_draw(Layer &layer) const noexcept {
     if (!saved.intersect(content, clip))
         return true;
 
-    const int64_t x = int64_t(content.x1) - offset;
+    const int64_t x = int64_t(content.x1) - offset.x;
+    const int64_t y = int64_t(content.y1) - offset.y;
 
-    if (x < coord_min)
+    if (x < coord_min || y < coord_min)
         return false;
 
     Area text_area = content;
 
     text_area.x1 = int32_t(x);
+    text_area.y1 = int32_t(y);
     layer.set_clip(clip);
 
     bool result = layer.text(text_area, d);
@@ -308,7 +507,8 @@ bool Textarea::on_draw(Layer &layer) const noexcept {
     if (result && (state() & State::Focused) != State::Default && (state() & State::Disabled) == State::Default) {
         Area caret = content;
 
-        caret.x1 = int32_t(x + cursor_x);
+        caret.x1 = min(content.x2, int32_t(x + cursor.x));
+        caret.y1 = int32_t(y + cursor.y);
 
         const int32_t width = clamp(style_value(StyleProperty::Width, Part::Cursor).number, 1, content.width());
 

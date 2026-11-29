@@ -12,27 +12,43 @@ class Window : public Object {
   public:
     explicit Window(Font &font) noexcept
         : font_(font) {
-        if (!set_size(720, 360) || !set_local_style(P::BgColor, Color::hex(0x182330)) ||
+        if (!set_size(720, 540) || !set_local_style(P::BgColor, Color::hex(0x182330)) ||
             !set_local_style(P::BgOpacity, 255))
             return;
-        if (!label("Textarea: UTF-8 / click / arrows / Home / End", 20, 18, 680))
+        if (!label("Textarea: multiline / password / UTF-8", 20, 18, 680))
             return;
         first_ = field("Hello, мир!", 20, 80, 430);
-        if (!first_ || !field("Long text: move to Home, End or click inside this field", 20, 145, 430))
+
+        auto *password = field("Пароль-123", 475, 80, 220);
+        auto *multiline = field("", 20, 150, 430);
+
+        if (!first_ || !password || !password->set_password_mode(true) || !multiline ||
+            !multiline->set_one_line(false) || !multiline->set_size(430, 230) ||
+            !multiline->set_text("Multiline uses the same LVGL word wrapping as Label.\n"
+                                 "Enter inserts a new line. Up/Down preserve the cursor column.\n\n"
+                                 "Русский текст тоже переносится по строкам.\n"
+                                 "Type more lines to see the cursor follow vertically."))
             return;
 
-        auto *disabled = field("Disabled", 475, 80, 220);
+        multiline->set_cursor_position(0);
+
+        if (!label("Password: masked", 475, 40, 220))
+            return;
+
+        auto *disabled = field("Disabled", 475, 150, 220);
 
         if (!disabled)
             return;
+
         disabled->set_state(State::Disabled);
-        status_ = label("Type text. Enter sends Ready; Tab changes focus.", 20, 215, 680);
+        status_ = label("Tab: focus. Enter: newline or Ready in one-line mode.", 20, 405, 680);
+
         if (!status_)
             return;
 
         auto *reset = new (std::nothrow) Button(this);
 
-        if (!reset || !reset->set_position(20, 290) || !reset->set_size(240, 44) ||
+        if (!reset || !reset->set_position(20, 480) || !reset->set_size(240, 44) ||
             !reset->set_local_style(P::BgColor, Color::hex(0x365978)) || !reset->set_local_style(P::BgOpacity, 255) ||
             !reset->add_event_handler<&Window::reset>(EventCode::Clicked, this))
             return;
@@ -43,6 +59,7 @@ class Window : public Object {
             !caption->set_size(220, 30) || !caption->set_position(10, 7) ||
             !caption->set_local_style(P::TextColor, Color::hex(0xffffff)))
             return;
+
         ready_ = update_layout();
     }
 
@@ -90,6 +107,7 @@ class Window : public Object {
         char  text[200];
 
         std::snprintf(text, sizeof(text), "ValueChanged: %u | characters: %u | cursor: %u", ++changes_, field->length(), field->cursor_position());
+
         if (status_ && !status_->set_text(text))
             ready_ = false;
     }
@@ -97,7 +115,7 @@ class Window : public Object {
     void submitted(Event &event) noexcept {
         auto *field = static_cast<Textarea *>(event.target());
 
-        if (!status_->set_text(field->text()))
+        if (!status_->set_text(field->password_mode() ? "Password submitted (not displayed)" : field->text()))
             ready_ = false;
     }
 
@@ -117,15 +135,21 @@ int main(int argc, char **argv) {
 
     if (!examples::parse_sdl_options(argc, argv, options))
         return 1;
+
     Font font(options.font_path, 18);
+
     if (!font.valid())
         return 1;
+
     Window root(font);
+
     if (!root.ready())
         return 1;
 
-    const int result = examples::run_sdl(root, "Lacon Textarea", 720, 360, options.frame_limit);
+    const int result = examples::run_sdl(root, "Lacon Textarea", 720, 540, options.frame_limit);
+
     if (!result)
         std::puts("textarea SDL example: OK");
+
     return result;
 }

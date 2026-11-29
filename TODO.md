@@ -28,6 +28,16 @@
 - [x] Клавиатура — реализация принята: Group, KeyboardInput, SDL-драйвер, Tab/Shift+Tab, Enter/Escape, стрелки Slider/Switch, focus scrolling и обновлённые C++/Python-примеры. Encoder, long-press таймеры и text input/IME не входят в блок.
 - [x] Dropdown — реализация принята: UTF-8 options, выбор, список у корня экрана, pointer/keyboard, Enter/Escape, ValueChanged, SDL-примеры C++/Python. Анимации, RTL, encoder и custom symbols не входят в блок.
 - [x] Textarea + SDL text input — реализация принята: одна строка UTF-8, курсор, вставка/удаление, Home/End, pointer positioning, ValueChanged/Ready и SDL-примеры C++/Python. Multiline, selection, password, clipboard, blink и IME preedit не входят в блок.
+- [x] Textarea multiline + password — реализация принята: перенос строк, Enter/Up/Down, вертикальный показ курсора, маска по Unicode-символам.
+- [ ] Textarea: выделение текста и операции над выделением.
+- [ ] Textarea: clipboard copy/cut/paste и платформенные shortcuts.
+- [ ] Textarea: placeholder.
+- [ ] Textarea: accepted-chars, max-length и обработчик Insert/замены ввода.
+- [ ] Textarea: мигание курсора — после timers/animations.
+- [ ] Textarea password: настраиваемый символ маски и временный показ последнего символа — после timers.
+- [ ] Textarea: IME preedit/composition и позиционирование системного окна ввода.
+- [ ] Textarea: RTL/Bidi, shaping и перемещение по grapheme clusters.
+- [ ] Textarea: ручная прокрутка собственного текста мышью/колесом и scrollbar.
 - [ ] Spinbox — после Textarea, с сохранением соответствующей зависимости LVGL.
 - [ ] Table — строки/столбцы, выбор, scrolling и пользовательское рисование ячеек.
 - [ ] Экранная Keyboard — после Textarea; определить необходимую часть Buttonmatrix LVGL.
