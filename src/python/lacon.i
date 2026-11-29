@@ -4,6 +4,7 @@
 %feature("director") lacon::Button;
 %feature("director") lacon::Label;
 %feature("director") lacon::Image;
+%feature("director") lacon::Slider;
 %{
 #include <new>
 #include "core/object.hpp"
@@ -11,6 +12,7 @@
 #include "widgets/button.hpp"
 #include "widgets/label.hpp"
 #include "widgets/image.hpp"
+#include "widgets/slider.hpp"
 #include "draw/png.hpp"
 #include "display/display.hpp"
 #include "python/binding.hpp"
@@ -70,6 +72,12 @@
 %feature("director:except") lacon::Label::on_draw {
     if ($error) return false;
 }
+%feature("director:except") lacon::Slider::on_event {
+    if ($error) event.stop();
+}
+%feature("director:except") lacon::Slider::on_draw {
+    if ($error) return false;
+}
 %feature("director:except") lacon::Image::on_draw {
     if ($error) return false;
 }
@@ -113,6 +121,7 @@ void lacon::_python_forget_director(const lacon::Object *object) noexcept {
 %exception lacon::Object::~Object() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Button::~Button() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Label::~Label() { lacon::_python_forget_director(arg1); $action }
+%exception lacon::Slider::~Slider() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Image::~Image() { lacon::_python_forget_director(arg1); $action }
 
 %ignore lacon::PythonCallbackScope;
@@ -165,6 +174,7 @@ OBJECT_POINTER(lacon::Object)
 OBJECT_POINTER(lacon::Button)
 OBJECT_POINTER(lacon::Label)
 OBJECT_POINTER(lacon::Image)
+OBJECT_POINTER(lacon::Slider)
 %typemap(in) lacon::Object & (PyObject *object_proxy) {
     object_proxy = $input;
     void *pointer = nullptr;
@@ -179,6 +189,12 @@ OBJECT_POINTER(lacon::Image)
 %typemap(check) lacon::Object &untracked "";
 %ignore lacon::_python_require_alive;
 %ignore lacon::ObjectDestructionObserver;
+%ignore lacon::Object::extra_draw_size;
+%ignore lacon::Object::press_locked;
+%ignore lacon::Object::scroll_chain_direction;
+%ignore lacon::Slider::extra_draw_size;
+%ignore lacon::Slider::press_locked;
+%ignore lacon::Slider::scroll_chain_direction;
 %ignore lacon::Object::measure_content;
 %ignore lacon::Object::content_space;
 %ignore lacon::Label::measure_content;
@@ -239,6 +255,7 @@ OBJECT_POINTER(lacon::Image)
 %include "widgets/label.hpp"
 %include "draw/draw_buffer.hpp"
 %include "widgets/image.hpp"
+%include "widgets/slider.hpp"
 // A callback-scoped Layer supports primitives whose tasks own all their data.
 // Text/image tasks borrow resources beyond on_draw, so are not exposed here.
 %ignore lacon::TextDescriptor;

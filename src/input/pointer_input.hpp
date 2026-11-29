@@ -33,6 +33,12 @@ class PointerInput {
         return point_;
     }
 
+    bool scrolling() const noexcept {
+        return scroll_object_ != nullptr;
+    }
+
+    static constexpr int32_t drag_limit = 10;
+
     bool pressed() const noexcept {
         return down_;
     }
@@ -45,7 +51,9 @@ class PointerInput {
     // is captured until release, gets ScrollBegin/Scroll/ScrollEnd (null param).
     // During drag Pressed state is cleared and Clicked is suppressed; Released
     // still goes to the pressed object, even outside its bounds. No inertia.
-    // Before capture, sliding off sends PressLost; sliding back while held does not create a click.
+    // Widgets with press lock retain the press outside their bounds; disabling,
+    // hiding or cancel() ends it. Their scroll-chain hook controls ancestor capture.
+    // Without press lock, sliding off sends PressLost; sliding back while held does not create a click.
     // Disabled objects occlude lower siblings but cannot receive Pressed/Clicked.
     // Visibility, geometry and eligibility are rechecked on every input sample.
     // Press/release Event::param() is this PointerInput, borrowed for the callback duration.
@@ -71,6 +79,7 @@ class PointerInput {
     static PointerInput *head_;
     static Object       *search(Object &object, Point point) noexcept;
     Object              *hit() const noexcept;
+    bool                 retained() const noexcept;
     bool                 send(EventCode code) noexcept;
     void                 press(bool was_down) noexcept;
     void                 release() noexcept;

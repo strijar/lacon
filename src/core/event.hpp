@@ -16,6 +16,7 @@ enum class EventCode : uint32_t {
     ScrollBegin = 12,
     ScrollEnd = 14,
     Scroll = 15,
+    ValueChanged = 35, // Slider changed through pointer input; param is nullptr.
     User = 0x10000
 };
 

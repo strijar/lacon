@@ -77,7 +77,7 @@ bool Display::invalidate(const Area &area) noexcept {
 bool Display::draw_tree(const Object &object, Layer &layer, const Area &clip) noexcept {
     Area object_clip;
 
-    if (object.hidden_ || !clip.intersect(object.coords_, object_clip))
+    if (object.hidden_ || !clip.intersect(object.draw_bounds(), object_clip))
         return true;
 
     if (object.draw_opacity() <= 2)
@@ -88,9 +88,13 @@ bool Display::draw_tree(const Object &object, Layer &layer, const Area &clip) no
         return false;
 
     // LVGL's default overflow-hidden branch. Later siblings cover earlier ones.
-    for (const Object *child = object.first_child_; child; child = child->next_sibling_) {
-        if (!draw_tree(*child, layer, object_clip))
-            return false;
+    Area child_clip;
+
+    if (clip.intersect(object.coords_, child_clip)) {
+        for (const Object *child = object.first_child_; child; child = child->next_sibling_) {
+            if (!draw_tree(*child, layer, child_clip))
+                return false;
+        }
     }
 
     if (!layer.set_clip(object_clip))

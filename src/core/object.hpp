@@ -251,12 +251,14 @@ class Object {
     bool set_state(State state) noexcept; // Rejects reserved bits/Any without changes.
 
     // Local style/attachment/state changes invalidate visible bounds automatically.
-    // Direct shared Style mutations require explicit invalidation of affected trees.
+    // Shared Style changes affecting drawing extents require invalidation before
+    // and after mutation, or a full Display::invalidate() afterward.
     // invalidate() also requests layout, including changes to shared styles.
 
     // Invalidate visible bounds, clipped by ancestors; no allocation.
     // Call after custom drawing data or directly shared Style changes.
 
+    Area draw_bounds() const noexcept; // Own drawing extent, including widget decorations.
     void invalidate() const noexcept;
     void set_hidden(bool hidden) noexcept;
     bool hidden() const noexcept {
@@ -292,6 +294,21 @@ class Object {
     virtual bool on_draw(Layer &layer) const noexcept;
 
   protected:
+    // Native widget hooks, following LVGL ext_draw_size, PRESS_LOCK and scroll chain.
+    // Pure queries: no events, mutation or deletion. Children still clip to area().
+
+    virtual int32_t extra_draw_size() const noexcept {
+        return 0;
+    }
+
+    virtual bool press_locked() const noexcept {
+        return false;
+    }
+
+    virtual ScrollDirection scroll_chain_direction() const noexcept {
+        return ScrollDirection::Both;
+    }
+
     // Intrinsic content only, without padding. No tree mutation, events or
     // deletion; not a Python override point. Width constrains wrapped text.
 

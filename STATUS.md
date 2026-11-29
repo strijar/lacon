@@ -599,3 +599,41 @@ GUI-окно на рабочем столе не открывалось; про�
 По прямому поручению разработчика его правки форматирования также включены в коммит.
 Slider не начинался.
 Пользовательский build/ и подмодуль LVGL не изменялись; push не выполнялся.
+
+
+## Slider
+
+После принятого Draw (5e1f6d5) реализован следующий пункт по поручению разработчика.
+Изучены LVGL widgets/slider/lv_slider.c, widgets/bar/lv_bar.c, PRESS_LOCK в
+lv_obj.c/lv_indev.c, SCROLL_CHAIN в lv_indev_scroll.c и механизм ext_draw_size.
+Сохранены normal-mode indicator/knob geometry, inclusive coordinates, rounding,
+порог drag, reverse range и отсутствие событий при программных сеттерах.
+Вычисления диапазона расширены до int64_t. MIT/provenance сохранены.
+
+Добавлены src/widgets/slider.hpp и slider.cpp; отдельного Bar нет.
+Object/Display получили минимальные native query hooks для области рисунка,
+удержания ввода и scroll chain, без дополнительных полей Object. Style/state
+инвалидируют старую и новую область. PointerInput удерживает Slider за границами
+и учитывает разрешённую ось передачи жеста родителю. EventCode::ValueChanged
+использует прежнюю безопасную диспетчеризацию с немедленным удалением.
+SWIG экспортирует Slider, включая on_event/on_draw; native query hooks закрыты.
+Добавлены SDL examples/slider/main.cpp и examples/python/slider.py.
+CMake, README и TODO обновлены; применён semantic-c-cpp-spacing.
+
+Полная сборка Python+SDL успешна без предупреждений после исправления аргумента
+set_font в новом примере. Оба новых примера прошли по 30 кадров через SDL dummy.
+Целевые временные проверки без framework подтвердили tap/threshold/capture,
+int32 endpoints, reverse/equal ranges, вертикаль, отмену/Disabled, передачу жеста
+родителю и блокировку scrolling после захвата, удаление родителя напрямую и
+через вложенное событие. Python отдельно проверил overrides, вложенность и
+инвалидацию обёрток после удаления родителя. Сохранённый кадр C++ сцены просмотрен.
+Регрессии Rect/Scroll/Grid/Flex (SDL), Event и Display прошли.
+GUI-окно на рабочем столе не открывалось; временные проверки/кадры вне репозитория.
+
+Границы: single-value без Range/Symmetrical, RTL, focus/keyboard/encoder,
+анимаций и тем. Части рисуются собственными rounded rectangles, без маскирования
+Indicator формой Main. Hit-test прямоугольный, дети клипуются областью родителя.
+Разработчик принял Slider и поручил зафиксировать блок вместе со своими дополнениями.
+Все текущие изменения исходников и примеров включены в коммит. При фиксации
+исходники не менялись, повторная сборка не выполнялась. Switch не начинался.
+Пользовательский build/ и подмодуль LVGL не изменялись; push не выполнялся.

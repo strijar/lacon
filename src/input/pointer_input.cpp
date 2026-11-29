@@ -80,13 +80,13 @@ void PointerInput::object_deleted(Object *object) noexcept {
 }
 
 Object *PointerInput::search(Object &object, Point point) noexcept {
-    if (object.hidden() || !object.area().contains(point))
+    if (object.hidden() || !object.draw_bounds().contains(point))
         return nullptr;
 
     // Reverse child order matches LVGL's topmost-first search. Nonclickable
     // children (Label) allow the parent Button to receive the press.
 
-    for (Object *child = object.last_child(); child; child = child->previous_sibling()) {
+    for (Object *child = object.area().contains(point) ? object.last_child() : nullptr; child; child = child->previous_sibling()) {
         Object *found = search(*child, point);
 
         if (found)
@@ -106,6 +106,17 @@ Object *PointerInput::hit() const noexcept {
         return nullptr;
 
     return search(*display_->root_, point_);
+}
+
+bool PointerInput::retained() const noexcept {
+    if (!active_ || !active_->press_locked() || !active_->clickable() || !enabled(*active_))
+        return false;
+
+    for (const Object *node = active_; node; node = node->parent()) {
+        if (node->hidden())
+            return false;
+    }
+    return true;
 }
 
 bool PointerInput::send(EventCode code) noexcept {
@@ -140,7 +151,7 @@ bool PointerInput::send(EventCode code) noexcept {
 }
 
 void PointerInput::press(bool was_down) noexcept {
-    if (hit() != active_) {
+    if (!retained() && hit() != active_) {
         if (active_ && !send(EventCode::PressLost))
             return;
 
@@ -158,12 +169,16 @@ void PointerInput::press(bool was_down) noexcept {
         return;
 
     if (!enabled(*active_)) {
+        if (active_->press_locked()) {
+            cancel();
+            return;
+        }
         clear_pressed(*active_);
         click_eligible_ = false;
         return;
     }
 
-    if (hit() != active_) {
+    if (!retained() && hit() != active_) {
         cancel();
         return;
     }
@@ -186,13 +201,17 @@ void PointerInput::release() noexcept {
         return;
 
     if (!enabled(*active_)) {
+        if (active_->press_locked()) {
+            cancel();
+            return;
+        }
         clear_pressed(*active_);
         active_ = nullptr;
         click_eligible_ = false;
         return;
     }
 
-    if (hit() != active_) {
+    if (!retained() && hit() != active_) {
         cancel();
         return;
     }
@@ -282,11 +301,15 @@ Object *PointerInput::find_scroll(Object *start, int32_t dx, int32_t dy) const n
 
     if (!delta)
         return nullptr;
-    for (Object *object = start; object; object = object->parent()) {
+    Object *child = nullptr;
+
+    for (Object *object = start; object; child = object, object = object->parent()) {
+        const unsigned axis = horizontal ? unsigned(ScrollDirection::Horizontal) : unsigned(ScrollDirection::Vertical);
+
+        if (child && !(unsigned(child->scroll_chain_direction()) & axis))
+            break;
         if (!visible(*object) || !enabled(*object))
             continue;
-
-        const unsigned axis = horizontal ? unsigned(ScrollDirection::Horizontal) : unsigned(ScrollDirection::Vertical);
 
         if (!(unsigned(object->scroll_direction()) & axis))
             continue;
@@ -314,7 +337,7 @@ bool PointerInput::drag(Point delta) noexcept {
         const int64_t ax = dx < 0 ? -int64_t(dx) : dx;
         const int64_t ay = dy < 0 ? -int64_t(dy) : dy;
 
-        if (ax < 10 && ay < 10)
+        if (ax < drag_limit && ay < drag_limit)
             return false;
         scroll_object_ = find_scroll(active_, dx, dy);
         if (!scroll_object_)

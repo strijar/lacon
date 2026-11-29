@@ -27,13 +27,27 @@ Display *Object::display() const noexcept {
     return root->display_;
 }
 
+Area Object::draw_bounds() const noexcept {
+    Area bounds = coords_;
+
+    if (bounds.empty())
+        return bounds;
+    const int32_t extra = clamp(extra_draw_size(), 0, coord_max);
+
+    bounds.x1 = max(coord_min, bounds.x1 - extra);
+    bounds.y1 = max(coord_min, bounds.y1 - extra);
+    bounds.x2 = min(coord_max, bounds.x2 + extra);
+    bounds.y2 = min(coord_max, bounds.y2 + extra);
+    return bounds;
+}
+
 void Object::invalidate() const noexcept {
     const_cast<Object *>(this)->mark_layout_dirty();
-    Area          clipped = coords_;
+    Area          clipped = draw_bounds();
     const Object *object = this;
 
     while (object) {
-        if (object->hidden_ || !clipped.intersect(object->coords_, clipped))
+        if (object->hidden_ || (object != this && !clipped.intersect(object->coords_, clipped)))
             return;
 
         if (!object->parent_) {
