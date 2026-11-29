@@ -9,6 +9,8 @@ namespace lacon {
 
 class Object;
 class Display;
+class Group;
+class KeyboardInput;
 
 // One event-driven pointer per Display; no timer, queue or read-callback adapter.
 // Drivers supply absolute display coordinates and the primary button state.
@@ -75,6 +77,8 @@ class PointerInput {
 
   private:
     friend class Object;
+    friend class KeyboardInput;
+    static void          cancel_group(Group &group) noexcept;
     static void          object_deleted(Object *object) noexcept;
     static PointerInput *head_;
     static Object       *search(Object &object, Point point) noexcept;

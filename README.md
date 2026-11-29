@@ -131,8 +131,8 @@ Disabled родителя не распространяется автомати
 
 Display должен пережить PointerInput. Внутри update/cancel/poll нельзя уничтожать
 сам PointerInput, SDL-драйвер ввода, цикл событий, Display или SDL-окно. Владение деревом Object не изменилось.
-Это один поток и один указатель на Display; пока нет hover, клавиатуры/encoder,
-focus groups, long-press, жестов, press-lock и toggle-кнопок. Прокрутка описана ниже.
+Это один поток и один указатель на Display; пока нет hover, encoder, long-press
+и жестов. Press lock, Switch, прокрутка и клавиатурные группы описаны ниже.
 
 Пример создаётся с `LACON_BUILD_SDL_EXAMPLE=ON`:
 
@@ -177,7 +177,8 @@ while (events.poll()) {
 окно и ввод должны пережить цикл, Display — ввод, окно — Display. Ввод относится
 к Display, выводимому в это окно. Backend пока поддерживает одно окно; события
 чужих окон и неподдержанных устройств игнорируются. Не читать SDL_PollEvent
-параллельно с SdlEventLoop. Закрытие/quit/Escape отменяют ввод и завершают poll.
+параллельно с SdlEventLoop. Закрытие/quit/Ctrl+Q отменяют ввод и завершают poll. Escape закрывает окно только
+без клавиатурного драйвера; с ним отправляет Cancel.
 
 Для этого разделения использована композиция: общий poll принадлежит очереди,
 а вывод и ввод остаются самостоятельными компонентами. Множественное наследование
@@ -477,7 +478,7 @@ SDL_VIDEODRIVER=dummy PYTHONPATH=build-python/python \
 цель layout создаётся при `LACON_BUILD_SDL_EXAMPLE=ON`; путь к Font обязателен.
 Видны фиксированный размер, grow 1 с min/max, grow 2, проценты, wrap и content height.
 Кнопки Resize, Reverse и Hide/show Two меняют ширину панели, порядок и видимость
-элемента. Окно остаётся открытым до закрытия/Escape; `--frames 120` ограничивает
+элемента. Окно остаётся открытым до закрытия/Ctrl+Q; `--frames 120` ограничивает
 прогон. Размер SDL-окна фиксирован, Resize меняет ширину панели внутри него.
 
 Общий запуск вынесен в `examples/common/sdl_app.hpp/.cpp` (CMake-цель
@@ -560,7 +561,7 @@ SDL_VIDEODRIVER=dummy ./build-sdl/grid /path/to/font.ttf --frames 120
 Пример `examples/grid/main.cpp` использует общий SDL-модуль примеров. Resize меняет
 размер панели; Align cell переключает Start/Center/End/Stretch центральной кнопки;
 Hide/show скрывает и возвращает нижнюю ячейку. Видны CONTENT-строка, FR 1:2 и
-объединение строк/колонок. По умолчанию окно работает до закрытия/Escape.
+объединение строк/колонок. По умолчанию окно работает до закрытия/Ctrl+Q.
 
 
 ## Прокрутка контейнеров
@@ -632,7 +633,7 @@ RTL, floating children, scroll-to-view и прокрутка собственн�
 и проверки времени жизни. C++/Python-примеры показывают вертикальный список,
 вложенный горизонтальный ряд карточек, подавление кликов при drag, Home/End,
 Resize и удаление последней строки с корректировкой offset. Используется общий
-SDL-код примеров; по умолчанию работа до закрытия/Escape.
+SDL-код примеров; по умолчанию работа до закрытия/Ctrl+Q.
 
 ```sh
 cmake -S . -B build-sdl -DLACON_BUILD_SDL_EXAMPLE=ON
@@ -681,7 +682,7 @@ PYTHONPATH="$lacon_build_dir/python" python3 examples/python/rect.py /path/to/fo
 C++ показывает квадратные/скруглённые формы, pill, отдельные стороны, толстую
 границу, прозрачность и BorderPost. Кнопки переключают радиус, прозрачность и
 порядок рисования. Python показывает новые дескрипторы через on_draw.
-По умолчанию окно открыто до закрытия/Escape; `--frames 120` ограничивает прогон.
+По умолчанию окно открыто до закрытия/Ctrl+Q; `--frames 120` ограничивает прогон.
 
 
 ## Slider
@@ -709,8 +710,8 @@ Horizontal и Vertical. Обычная вертикаль растёт сниз�
 целочисленное округление координаты в значение и включительные границы LVGL.
 Нажатие без движения меняет значение при отпускании; drag начинается с 10 px
 по оси ползунка. PointerInput передаёт себя в param событий ввода; прикладной код
-не должен подменять этот указатель. ValueChanged имеет nullptr param и вызывается
-только при изменении значения от ввода. Callback может удалить Slider или его
+не должен подменять этот указатель. ValueChanged имеет nullptr param; указатель вызывает его при изменении значения,
+а клавиатурные стрелки также сообщают о достижении предела, как в LVGL. Callback может удалить Slider или его
 родителя; после такого вложенного события производный on_event обязан проверить
 Event::stopped() до доступа к членам, как и у Object.
 
@@ -737,7 +738,7 @@ rectangle styles: BgColor/BgOpacity/Radius и Border*. Main padding уменьш
 вызовите invalidate до и после изменения либо Display::invalidate после него.
 При уничтожении Slider его прежняя область также инвалидируется.
 
-Не входят два значения/Range, Symmetrical, RTL, клавиатура/encoder, focus groups,
+Не входят два значения/Range, Symmetrical, RTL и encoder,
 анимации, тени и темы. Новые native hooks не являются Python override points;
 on_event/on_draw и обычный API Slider экспортируются через существующий SWIG.
 
@@ -748,7 +749,7 @@ PYTHONPATH="$lacon_build_dir/python" python3 examples/python/slider.py /path/to/
 
 C++ показывает горизонтальный, обратный и вертикальный ползунки, текущие значения
 и переключатель Disabled. Python показывает native Slider с Python callback.
-Оба используют общий SDL-модуль, работают до закрытия/Escape; `--frames 30`
+Оба используют общий SDL-модуль, работают до закрытия/Ctrl+Q; `--frames 30`
 ограничивает прогон.
 
 
@@ -773,7 +774,8 @@ sw->add_event_handler<&Window::on_changed>(EventCode::ValueChanged, this);
 ValueChanged допускает удаление источника или родителя, включая вложенные события.
 После базового on_event производный обработчик проверяет Event::stopped(), прежде
 чем обращаться к членам. Для изменения из кода используйте set_checked, а не
-синтетические события ввода: Released ожидает PointerInput в param.
+синтетические события ввода: PointerInput передаёт себя в param,
+KeyboardInput передаёт nullptr.
 
 `SwitchOrientation::Auto` выбирает горизонталь при width >= height; также доступны
 Horizontal и Vertical. В LTR горизонтальная ручка OFF находится слева, ON — справа;
@@ -792,7 +794,7 @@ Switch использует существующие ext_draw_size/press lock и
 деструктор; дочернее владение не изменено. Общий защищённый Object::draw_part
 используется Slider и Switch без изменения алгоритма рисования частей.
 В Python экспортируются обычный API и on_event/on_draw; native hooks закрыты.
-Нет RTL, анимаций, тем, клавиатуры/encoder, radio groups и отдельного механизма
+Нет RTL, анимаций, тем, encoder, radio groups и отдельного механизма
 checkable для всех Object. Остальные ограничения Draw сохраняются.
 
 ```sh
@@ -802,4 +804,94 @@ PYTHONPATH="$lacon_build_dir/python" python3 examples/python/switch.py /path/to/
 
 Пример C++ показывает обе ориентации, Disabled, счётчик ValueChanged и программное
 переключение без события. Python — Checked-стили и callback. Окно работает до
-закрытия/Escape; `--frames 30` ограничивает прогон.
+закрытия/Ctrl+Q; `--frames 30` ограничивает прогон.
+
+
+## Клавиатура и focus groups
+
+`Group` адаптирует lv_group.c: порядок добавления объектов, следующий/предыдущий
+фокус, wrap (по умолчанию включён), freeze, пропуск Disabled и объектов со скрытыми
+предками. Группа не владеет объектами и не выделяет память: членство хранится
+интрузивно в Object. Один Object входит только в одну группу; add в другую группу
+возвращает false, сначала нужен remove. Добавление само не отправляет событий.
+
+```cpp
+Group group;
+group.add(*button);
+group.add(*slider);
+group.add(*sw);
+group.focus_next();
+SdlKeyboardInput keyboard(group);
+SdlEventLoop events(window, &pointer, &keyboard);
+```
+
+Группа должна пережить KeyboardInput, а оба драйвера и окно — SdlEventLoop.
+Удаление Object автоматически исключает его из группы и сбрасывает активное
+нажатие. remove/clear/деструкторы не вызывают прикладные события; после удаления
+фокуса следующий ввод выбирает следующего подходящего участника. Это адаптация
+LVGL к существующему контракту Lacon «без диспетчеризации из деструкторов».
+Обычная смена отправляет Defocused, затем Focused и обновляет Focused/FocusKey.
+Callbacks могут удалять участников, в том числе выбранную цель; рекурсивная
+смена фокуса отклоняется. Уничтожать саму группу/драйвер/loop во время callback нельзя.
+
+Клавиатура и мышь используют одну группу. Нажатие мышью фокусирует участника без
+FocusKey; клавиатурная навигация выставляет FocusKey. Смена устройства отменяет
+незавершённое нажатие, чтобы последующее отпускание не дало лишнего Clicked.
+При фокусировании элемент показывается в прокручиваемых предках: используется
+логика scroll_area_into_view LVGL без animation/snap, с текущими ограничениями
+диапазона scrolling. Группа не обязана совпадать с деревом или Display; приложение
+отвечает за привязку клавиатуры к нужному окну и набору объектов.
+
+`KeyboardInput` — базовый класс для драйверов с виртуальным деструктором и защищённым
+конструктором. Вся keypad-обработка находится здесь; драйвер подаёт переходы через
+защищённый `submit(uint32_t key, bool down)`. Повторный down повторяет команду,
+Enter даёт Pressing, а отпускание Enter — Released/Clicked. Пример интерфейса
+аппаратного драйвера:
+
+```cpp
+class BoardKeyboard : public lacon::KeyboardInput {
+public:
+    explicit BoardKeyboard(lacon::Group &group) noexcept : KeyboardInput(group) {}
+    bool feed(lacon::Key key, bool down) noexcept {
+        return submit(static_cast<uint32_t>(key), down);
+    }
+};
+```
+
+Опрос/системные события обеспечивает конкретный драйвер; submit вызывается в
+основном потоке, не из IRQ. Один KeyboardInput на Group, второй имеет valid()==false.
+cancel сбрасывает удержание и отправляет PressLost без Clicked.
+EventCode::Key содержит заимствованный uint32_t в param; Event::key() возвращает
+его значение (0 для остальных событий). Клавиатурные Pressed/Pressing/Released
+имеют nullptr param; старый PointerInput сохраняет свой контракт.
+
+SDL-драйвер не читает очередь самостоятельно. SdlEventLoop маршрутизирует
+KEYDOWN/KEYUP и FOCUS_LOST по ID окна. Удержание/повторы берутся из SDL, потери
+фокуса/закрытие отменяют нажатия. Управление:
+
+- Tab / Shift+Tab, PageDown / PageUp — следующий/предыдущий участник;
+- Enter / keypad Enter — Pressed, при отпускании Released и Clicked;
+- стрелки, keypad +/- — Slider меняет значение на 1, Switch включает/выключает;
+- Escape — Key и Cancel; Ctrl+Q или закрытие окна — выход;
+- Home/End/Delete/Backspace и обычные ASCII keycodes передаются прикладному Key.
+
+Как в keypad LVGL, отдельного encoder edit-mode нет: Tab перемещает фокус,
+стрелки сразу управляют виджетом. Стрелки Slider/Switch отправляют ValueChanged
+даже у предела/при уже установленном состоянии, сохраняя поведение LVGL.
+Программные set_value/set_checked по-прежнему не отправляют событий.
+Не добавлены encoder, long-press таймеры, text input/IME, Unicode-раскладка,
+автоматическая глобальная default group, radio groups и система shortcuts.
+
+Общий модуль примеров регистрирует Button/Slider/Switch в порядке дерева через
+focusable(), задаёт видимый FocusKey-цвет и устанавливает начальный фокус.
+Прикладная программа сама добавляет новые динамические контролы в Group;
+Label/Image/контейнеры не включаются автоматически. Существующие Button, Slider,
+Switch, Flex/Grid/Scroll/Rect работают с мышью и клавиатурой без отдельного примера.
+
+Python получает Group, SdlKeyboardInput, Key-константы и Event.key(), включая
+lifetime/close guards. Группа также не владеет Python-деревом; держите корень живым.
+Возврат сырых указателей Object.group()/Group.focused() в Python пока закрыт;
+для наблюдения используются события Focused/Defocused. Нативный базовый класс
+драйвера предназначен для C++ конкретизаций, Python-overrides устройств не добавлены.
+CMake теперь использует source DEPENDS для runtime.py: изменение Python-политик
+действительно перегенерирует SWIG-обёртку.

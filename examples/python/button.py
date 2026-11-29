@@ -1,3 +1,4 @@
+from sdl_app import setup_keyboard
 """Python counterpart of examples/button: native SDL input, widgets and PNG."""
 
 import argparse
@@ -105,16 +106,19 @@ def main():
             require(display.valid())
             with ui.SdlPointerInput(display) as pointer:
                 require(pointer.valid())
-                with ui.SdlEventLoop(output, pointer) as events:
-                    require(events.valid())
-                    frames = 0
-                    while events.poll():
-                        require(display.refresh())
-                        require(output.present())
-                        frames += 1
-                        if args.frames and frames >= args.frames:
-                            break
-                        time.sleep(0.016)
+                with ui.Group() as group:
+                    setup_keyboard(group, root)
+                    with ui.SdlKeyboardInput(group) as keyboard, ui.SdlEventLoop(output, pointer, keyboard) as events:
+                        require(events.valid())
+                        group.focus_next()
+                        frames = 0
+                        while events.poll():
+                            require(display.refresh())
+                            require(output.present())
+                            frames += 1
+                            if args.frames and frames >= args.frames:
+                                break
+                            time.sleep(0.016)
     print('python button example: OK')
 
 if __name__ == '__main__':

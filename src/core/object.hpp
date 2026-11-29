@@ -7,6 +7,7 @@
 
 namespace lacon {
 
+class Group;
 class Display;
 class Layer;
 class PointerInput;
@@ -276,6 +277,13 @@ class Object {
         return clickable_;
     }
 
+    Group *group() const noexcept {
+        return group_;
+    }
+    virtual bool focusable() const noexcept {
+        return false;
+    } // Default group eligibility for application setup.
+
     Display *display() const noexcept; // Borrowed, found through the root.
 
     // Framework hooks; applications dispatch through send_event()/Display.
@@ -327,6 +335,7 @@ class Object {
         (static_cast<T *>(context)->*Method)(event);
     }
 
+    friend class Group;
     friend class Display;
     friend class PointerInput;
 
@@ -389,6 +398,9 @@ class Object {
     State                      state_ = State::Default;
     Display                   *display_ = nullptr; // Set only on the attached root.
     bool                       hidden_ = false;
+    Group                     *group_ = nullptr;
+    Object                    *group_previous_ = nullptr;
+    Object                    *group_next_ = nullptr;
     bool                       clickable_ = true;
 };
 

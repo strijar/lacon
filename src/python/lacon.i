@@ -9,6 +9,7 @@
 %{
 #include <new>
 #include "core/object.hpp"
+#include "core/group.hpp"
 #include "font/font.hpp"
 #include "widgets/button.hpp"
 #include "widgets/label.hpp"
@@ -21,6 +22,7 @@
 #ifdef LACON_PYTHON_SDL
 #include "drivers/sdl_window.hpp"
 #include "drivers/sdl_pointer_input.hpp"
+#include "drivers/sdl_keyboard_input.hpp"
 #include "drivers/sdl_event_loop.hpp"
 #endif
 %}
@@ -199,6 +201,14 @@ OBJECT_POINTER(lacon::Switch)
 %typemap(check) lacon::Object &untracked "";
 %ignore lacon::_python_require_alive;
 %ignore lacon::ObjectDestructionObserver;
+%ignore lacon::Object::group;
+%ignore lacon::Group::focused;
+%ignore lacon::KeyboardInput::submit;
+%nodefaultctor lacon::KeyboardInput;
+%feature("nodirector") lacon::Object::focusable;
+%feature("nodirector") lacon::Button::focusable;
+%feature("nodirector") lacon::Slider::focusable;
+%feature("nodirector") lacon::Switch::focusable;
 %ignore lacon::Object::draw_part;
 %ignore lacon::Switch::extra_draw_size;
 %ignore lacon::Switch::press_locked;
@@ -263,6 +273,7 @@ OBJECT_POINTER(lacon::Switch)
 #define auto int
 %include "core/object.hpp"
 #undef auto
+%include "core/group.hpp"
 %include "font/font.hpp"
 %include "widgets/button.hpp"
 %include "widgets/label.hpp"
@@ -291,6 +302,8 @@ OBJECT_POINTER(lacon::Switch)
 %include "core/event_loop.hpp"
 %include "drivers/sdl_window.hpp"
 %include "drivers/sdl_pointer_input.hpp"
+%include "input/keyboard_input.hpp"
+%include "drivers/sdl_keyboard_input.hpp"
 %include "drivers/sdl_event_loop.hpp"
 #endif
 

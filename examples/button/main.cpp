@@ -1,4 +1,6 @@
 #include "icon_png.hpp"
+#include "common/sdl_app.hpp"
+#include "drivers/sdl_keyboard_input.hpp"
 #include "draw/png.hpp"
 #include "widgets/image.hpp"
 #include "widgets/button.hpp"
@@ -108,9 +110,14 @@ static int run(const Font &font, const DrawBuffer &icon, unsigned frame_limit) {
     if (!window.valid())
         return 1;
 
-    Display         display(root, buffer, window);
+    Display display(root, buffer, window);
+    Group   group;
+    if (!examples::setup_keyboard(group, root))
+        return 1;
+    SdlKeyboardInput keyboard(group);
+    group.focus_next();
     SdlPointerInput input(display);
-    SdlEventLoop    sdl_events(window, &input); // Borrows window/input; destroyed first.
+    SdlEventLoop    sdl_events(window, &input, &keyboard); // Borrows window/input; destroyed first.
 
     if (!display.valid() || !input.valid() || !sdl_events.valid())
         return 1;

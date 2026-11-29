@@ -19,6 +19,10 @@ enum class SliderOrientation : uint8_t {
 
 class Slider : public Object {
   public:
+    bool focusable() const noexcept override {
+        return true;
+    }
+
     explicit Slider(Object *parent = nullptr) noexcept;
     ~Slider() noexcept override;
 
@@ -26,8 +30,8 @@ class Slider : public Object {
     // the direction; getters return the sorted limits. Setters clamp the value.
     // Programmatic changes do not send ValueChanged, matching LVGL.
 
-    void    set_range(int32_t minimum, int32_t maximum) noexcept;
-    void    set_value(int32_t value) noexcept;
+    void set_range(int32_t minimum, int32_t maximum) noexcept;
+    void set_value(int32_t value) noexcept;
 
     int32_t minimum() const noexcept {
         return minimum_;
@@ -54,7 +58,8 @@ class Slider : public Object {
         return dragging_ && (state() & State::Pressed) != State::Default;
     }
 
-    // Input sends ValueChanged with null param only when the value changes.
+    // Pointer changes send ValueChanged with null param. Keyboard arrows change
+    // by one and report ValueChanged even at the limit, matching LVGL.
     // Source/ancestor deletion in that callback is supported. A tap updates on
     // release; drag begins at PointerInput::drag_limit. Cancellation keeps value.
 

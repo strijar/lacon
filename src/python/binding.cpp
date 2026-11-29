@@ -220,6 +220,12 @@ bool _python_send_event(Object &object, EventCode code) noexcept {
     return object.send_event(code);
 }
 
+uint32_t _python_event_key(PyObject *capsule) noexcept {
+    Event *event = get_event(capsule);
+
+    return event ? event->key() : 0;
+}
+
 uint32_t _python_event_code(PyObject *capsule) noexcept {
     Event *event = get_event(capsule);
 

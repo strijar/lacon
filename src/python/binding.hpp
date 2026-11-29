@@ -57,6 +57,7 @@ bool _python_event_has_target(PyObject *capsule) noexcept;
 bool      _python_add_handler(Object &object, EventCode code, PyObject *callable) noexcept;
 bool      _python_remove_handler(Object &object, EventCode code, PyObject *callable) noexcept;
 bool      _python_send_event(Object &object, EventCode code) noexcept;
+uint32_t  _python_event_key(PyObject *capsule) noexcept;
 uint32_t  _python_event_code(PyObject *capsule) noexcept;
 bool      _python_event_stopped(PyObject *capsule) noexcept;
 void      _python_event_stop(PyObject *capsule) noexcept;

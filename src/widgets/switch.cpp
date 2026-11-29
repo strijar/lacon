@@ -69,13 +69,23 @@ void Switch::on_event(Event &event) noexcept {
     const bool was_pressed = (state() & State::Pressed) != State::Default;
 
     Object::on_event(event);
-    if (event.stopped() || event.code() != EventCode::Released || !was_pressed ||
+    if (event.stopped())
+        return;
+    if (event.code() == EventCode::Key && (state() & State::Disabled) == State::Default) {
+        const uint32_t key = event.key();
+        if (key != uint32_t(Key::Right) && key != uint32_t(Key::Up) && key != uint32_t(Key::Left) && key != uint32_t(Key::Down))
+            return;
+        set_checked(key == uint32_t(Key::Right) || key == uint32_t(Key::Up));
+        send_event(EventCode::ValueChanged);
+        return;
+    }
+    if (event.code() != EventCode::Released || !was_pressed ||
         (state() & State::Disabled) != State::Default)
         return;
 
     const auto *input = static_cast<const PointerInput *>(event.param());
 
-    if (!input || input->scrolling())
+    if (input && input->scrolling())
         return;
 
     set_checked(!checked());

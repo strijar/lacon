@@ -18,6 +18,10 @@ enum class SwitchOrientation : uint8_t {
 
 class Switch : public Object {
   public:
+    bool focusable() const noexcept override {
+        return true;
+    }
+
     explicit Switch(Object *parent = nullptr) noexcept;
     ~Switch() noexcept override;
 
@@ -33,7 +37,8 @@ class Switch : public Object {
         return orientation_;
     }
 
-    // Release without scrolling toggles Checked, then sends ValueChanged with
+    // Pointer or keyboard release without scrolling toggles Checked; arrows set
+    // Checked (Right/Up) or clear it (Left/Down), then send ValueChanged with
     // null param, before application Released callbacks. Cancellation does not.
     // Callbacks may delete this or an ancestor; no member access follows dispatch.
 

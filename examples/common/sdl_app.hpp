@@ -6,9 +6,14 @@
 namespace lacon {
 
 class Object;
+class Group;
 }
 
 namespace examples {
+
+// Register focusable controls in tree order and add visible FocusKey styles.
+
+bool setup_keyboard(lacon::Group &group, lacon::Object &root) noexcept;
 
 struct SdlOptions {
     const char *font_path = nullptr;

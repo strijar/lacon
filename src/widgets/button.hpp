@@ -11,6 +11,10 @@ namespace lacon {
 // geometry and Default/Pressed/Disabled styles are chosen by the application.
 class Button : public Object {
   public:
+    bool focusable() const noexcept override {
+        return true;
+    }
+
     explicit Button(Object *parent = nullptr) noexcept;
 };
 

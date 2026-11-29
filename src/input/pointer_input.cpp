@@ -16,6 +16,7 @@
 
 #include "pointer_input.hpp"
 #include "core/object.hpp"
+#include "core/group.hpp"
 #include "display/display.hpp"
 
 namespace lacon {
@@ -59,6 +60,13 @@ PointerInput::~PointerInput() noexcept {
 
     if (*link)
         *link = next_;
+}
+
+void PointerInput::cancel_group(Group &group) noexcept {
+    for (PointerInput *input = head_; input; input = input->next_) {
+        if (input->active_ && input->active_->group() == &group)
+            input->cancel();
+    }
 }
 
 void PointerInput::object_deleted(Object *object) noexcept {
@@ -161,6 +169,11 @@ void PointerInput::press(bool was_down) noexcept {
         active_ = hit();
         press_origin_ = point_;
         click_eligible_ = !was_down && active_ && enabled(*active_);
+        if (click_eligible_ && active_->group()) {
+            active_->group()->focus(*active_, false);
+            if (reset_query_ || !active_)
+                return;
+        }
         if (click_eligible_ && !send(EventCode::Pressed))
             return;
     }

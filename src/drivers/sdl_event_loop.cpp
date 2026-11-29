@@ -15,15 +15,16 @@
 #include "sdl_event_loop.hpp"
 #include "sdl_window.hpp"
 #include "sdl_pointer_input.hpp"
+#include "sdl_keyboard_input.hpp"
 #include <SDL.h>
 
 namespace lacon {
 
 SdlEventLoop *SdlEventLoop::active_ = nullptr;
 
-SdlEventLoop::SdlEventLoop(SdlWindow &window, SdlPointerInput *input) noexcept
-    : window_(window), input_(input) {
-    if (!active_ && window.valid() && !window.closed() && (!input || input->valid()))
+SdlEventLoop::SdlEventLoop(SdlWindow &window, SdlPointerInput *input, SdlKeyboardInput *keyboard) noexcept
+    : window_(window), input_(input), keyboard_(keyboard) {
+    if (!active_ && window.valid() && !window.closed() && (!input || input->valid()) && (!keyboard || keyboard->valid()))
         active_ = this;
 }
 
@@ -52,6 +53,7 @@ bool SdlEventLoop::poll() noexcept {
                 belongs = event.window.windowID == window_id;
                 break;
 
+            case SDL_KEYUP:
             case SDL_KEYDOWN:
                 belongs = event.key.windowID == window_id;
                 break;
@@ -76,16 +78,24 @@ bool SdlEventLoop::poll() noexcept {
         if (!belongs)
             continue;
 
+        if (event.type == SDL_KEYDOWN &&
+            ((!keyboard_ && event.key.keysym.sym == SDLK_ESCAPE) ||
+             (event.key.keysym.sym == SDLK_q && (event.key.keysym.mod & KMOD_CTRL))))
+            window_.closed_ = true;
         window_.handle_event(event);
 
         if (window_.closed()) {
             if (input_)
                 input_->cancel();
+            if (keyboard_)
+                keyboard_->cancel();
             break;
         }
 
         if (input_)
             input_->handle_event(event);
+        if (keyboard_)
+            keyboard_->handle_event(event);
     }
 
     polling_ = false;

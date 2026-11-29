@@ -119,7 +119,7 @@ _draw_queries = frozenset((
     'position', 'absolute_position', 'local_to_absolute', 'absolute_to_local',
     'size', 'width', 'height', 'area', 'content_width', 'content_height', 'ignore_layout',
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
-    'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
+    'focusable', 'wrap', 'frozen', 'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
     'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
     'bounds', 'clip', 'fill', 'border', 'line', 'has_tasks'))
@@ -135,6 +135,8 @@ def _guard(original):
         _check(self)
         if original.__name__ not in _draw_queries:
             _require_not_drawing()
+        # A focus callback may drop the last Python reference to its keyboard.
+        keepalive = tuple(getattr(self, '_borrowers', ())) if isinstance(self, Group) else ()
         self._busy = getattr(self, '_busy', 0) + 1
         try:
             return original(self, *args, **kwargs)
@@ -147,9 +149,9 @@ def _guard(original):
 # Generated method bodies stay unchanged. Guard the few included native classes.
 _object_classes = tuple(c for c in tuple(globals().values())
                         if isinstance(c, type) and issubclass(c, Object))
-_resource_classes = (Font, DrawBuffer, Display, Style)
+_resource_classes = (Font, DrawBuffer, Display, Style, Group)
 if 'SdlWindow' in globals():
-    _resource_classes += (SdlWindow, SdlPointerInput, SdlEventLoop)
+    _resource_classes += (SdlWindow, SdlPointerInput, KeyboardInput, SdlKeyboardInput, SdlEventLoop)
 
 for _class in _object_classes + _resource_classes + (Layer,):
     for _name, _method in tuple(vars(_class).items()):
@@ -210,7 +212,9 @@ def _close(self):
     _require_not_drawing()
     if getattr(self, 'this', None) is None:
         return
-    if getattr(self, '_busy', 0) or _has_borrowers(self):
+    if (getattr(self, '_busy', 0) or _has_borrowers(self) or
+            any(isinstance(dep, Group) and getattr(dep, '_busy', 0)
+                for dep in getattr(self, '_dependencies', ()))):
         raise RuntimeError('resource is in use; close its borrowers first')
     self.__del__()
 
@@ -224,11 +228,11 @@ def _exit(self, *_):
     self.close()
 
 
-_dependencies = {Font: (), DrawBuffer: (), Style: (),
+_dependencies = {Font: (), DrawBuffer: (), Style: (), Group: (),
                  Display: ((0, 'root'), (1, 'buffer'), (2, 'output'))}
 if 'SdlWindow' in globals():
-    _dependencies.update({SdlWindow: (), SdlPointerInput: ((0, 'display'),),
-                          SdlEventLoop: ((0, 'window'), (1, 'input'))})
+    _dependencies.update({SdlWindow: (), SdlPointerInput: ((0, 'display'),), SdlKeyboardInput: ((0, 'group'),),
+                          SdlEventLoop: ((0, 'window'), (1, 'input'), (2, 'keyboard'))})
 for _class, _names in _dependencies.items():
     _class.__init__ = _resource_constructor(_class.__init__, _names)
     _class.__del__ = _resource_destructor(_class.__swig_destroy__)
@@ -356,6 +360,10 @@ class Event:
     def code(self):
         _main_thread()
         return _python_event_code(self._capsule)
+
+    def key(self):
+        _main_thread()
+        return _python_event_key(self._capsule)
 
     def target(self):
         _main_thread()

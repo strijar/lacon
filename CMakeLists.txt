@@ -14,6 +14,8 @@ add_library(lacon STATIC
     src/core/object_scroll.cpp
     src/layouts/flex.cpp
     src/layouts/grid.cpp
+    src/core/group.cpp
+    src/input/keyboard_input.cpp
     src/core/event.cpp
     src/core/area.cpp
     src/core/color.cpp
@@ -80,6 +82,7 @@ if(LACON_BUILD_SDL_EXAMPLE)
     pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2>=2.0.5)
     add_library(lacon_sdl STATIC
         src/drivers/sdl_window.cpp
+        src/drivers/sdl_keyboard_input.cpp
         src/drivers/sdl_pointer_input.cpp
         src/drivers/sdl_event_loop.cpp
     )
@@ -120,7 +123,7 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_compile_options(layout PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(button examples/button/main.cpp)
-    target_link_libraries(button PRIVATE lacon_sdl)
+    target_link_libraries(button PRIVATE lacon_example_sdl)
     target_compile_options(button PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
@@ -148,7 +151,7 @@ if(LACON_BUILD_PYTHON)
     set(CMAKE_SWIG_OUTDIR "${CMAKE_CURRENT_BINARY_DIR}/python")
     set_source_files_properties(src/python/lacon.i PROPERTIES
         CPLUSPLUS ON USE_SWIG_DEPENDENCIES TRUE)
-    set_property(SOURCE src/python/lacon.i APPEND PROPERTY SWIG_DEPENDS
+    set_property(SOURCE src/python/lacon.i APPEND PROPERTY DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/src/python/runtime.py")
     swig_add_library(lacon_python TYPE MODULE LANGUAGE python SOURCES src/python/lacon.i src/python/binding.cpp)
     set_property(TARGET lacon_python PROPERTY SWIG_USE_TARGET_INCLUDE_DIRECTORIES TRUE)

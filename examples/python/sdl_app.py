@@ -22,6 +22,19 @@ def parse_options(description):
     return args
 
 
+def setup_keyboard(group, root):
+    if root.focusable():
+        require(group.add(root))
+        for part, color in ((ui.Part_Main, 0x785a20), (ui.Part_Knob, 0xffd86b)):
+            selector = ui.StyleSelector()
+            selector.part, selector.state = part, ui.State_FocusKey
+            require(root.set_local_style(ui.StyleProperty_BgColor, ui.Color.hex(color), selector))
+    child = root.first_child()
+    while child is not None:
+        setup_keyboard(group, child)
+        child = child.next_sibling()
+
+
 def run(root, title, width, height, frame_limit=0):
     # Reverse destruction order: loop, input, Display, output, buffer.
     with ui.DrawBuffer() as buffer:
@@ -32,13 +45,16 @@ def run(root, title, width, height, frame_limit=0):
                 require(display.valid())
                 with ui.SdlPointerInput(display) as pointer:
                     require(pointer.valid())
-                    with ui.SdlEventLoop(output, pointer) as events:
-                        require(events.valid())
-                        frames = 0
-                        while events.poll():
-                            require(display.refresh())
-                            require(output.present())
-                            frames += 1
-                            if frame_limit and frames >= frame_limit:
-                                break
-                            time.sleep(0.016)
+                    with ui.Group() as group:
+                        setup_keyboard(group, root)
+                        with ui.SdlKeyboardInput(group) as keyboard, ui.SdlEventLoop(output, pointer, keyboard) as events:
+                            require(events.valid())
+                            group.focus_next()
+                            frames = 0
+                            while events.poll():
+                                require(display.refresh())
+                                require(output.present())
+                                frames += 1
+                                if frame_limit and frames >= frame_limit:
+                                    break
+                                time.sleep(0.016)

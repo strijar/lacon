@@ -96,8 +96,7 @@ bool SdlWindow::present() noexcept {
 
 void SdlWindow::handle_event(const SDL_Event &event) noexcept {
     if (event.type == SDL_QUIT ||
-        (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE) ||
-        (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
+        (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE))
         closed_ = true;
 }
 

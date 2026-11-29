@@ -671,3 +671,49 @@ GUI-окно на рабочем столе не открывалось; про�
 Все текущие изменения исходников и примеров включены в коммит. При фиксации
 исходники не менялись, повторная сборка не выполнялась. Следующие подсистемы не начинались.
 Пользовательский build/ и LVGL не изменялись; push не выполнялся.
+
+
+## Клавиатура и focus groups
+
+По прямому поручению разработчика после Switch (171f908) реализован блок клавиатуры.
+Источники LVGL: core/lv_group.c, indev/lv_indev.c (keypad), lv_obj.c/slider.c
+(key actions), core/lv_obj_scroll.c (scroll_area_into_view), drivers/sdl/lv_sdl_keyboard.c.
+Сохранены порядок группы, wrap/freeze, пропуск Hidden/Disabled, keypad Enter/Key/Cancel,
+управление виджетами и показ фокуса в прокручиваемых предках. MIT/provenance сохранены.
+
+Добавлены core/group.hpp/.cpp, input/keyboard_input.hpp/.cpp,
+drivers/sdl_keyboard_input.hpp/.cpp. Group заимствует участников; интрузивные связи
+в Object исключают отдельные аллокации списка. Base KeyboardInput содержит keypad
+логику; SDL наследует его и переводит события, очередь остаётся у SdlEventLoop.
+Удаление исключает объект без событий, refocus происходит при следующем вводе.
+Рекурсивный focus отклоняется; вложенные Object events и удаление в callback сохранены.
+Изменены Object/Event/PointerInput, Slider/Switch/Button, SDL loop/window и Python
+bindings/guards. В Python возврат сырых указателей Group.focused/Object.group закрыт.
+Исправлена прежняя CMake-зависимость runtime.py: source DEPENDS вместо SWIG_DEPENDS.
+
+Отдельного примера не добавлено: common/sdl_app и Python sdl_app регистрируют
+focusable controls, задают FocusKey-цвет и подключают клавиатуру. Обновлены также
+самостоятельные Button-примеры. Escape теперь Cancel при наличии клавиатуры;
+выход через закрытие окна/Ctrl+Q. Без клавиатуры прежний Escape сохранён.
+C++ оформлен semantic-c-cpp-spacing, README/TODO обновлены.
+
+Полная сборка Python+SDL успешна без предупреждений. После обнаружения неработавшей
+зависимости runtime.py выполнена необходимая повторная генерация/сборка SWIG.
+Целевые временные проверки подтвердили traversal/wrap/freeze, Hidden/Disabled,
+Enter/repeat, крайние Slider values, Switch arrows, mouse-to-keyboard cancellation,
+focus scrolling и удаления из Focused/Defocused/Key/Clicked, включая удаление кандидата.
+SDL_PushEvent проверил Tab/Shift+Tab (отпускание Shift раньше Tab), фильтрацию ID окна,
+FOCUS_LOST, Escape и Ctrl+Q. Python подтвердил Event.key, удаление из callback,
+закрытый драйвер и запрет закрытия клавиатуры внутри вызова Group.
+C++ Button/Slider/Switch/Scroll/Grid/Flex/Rect и Python Button/Slider/Switch/Scroll
+прошли конечные SDL dummy прогоны. Кадр с видимым FocusKey просмотрен.
+GUI-окно на рабочем столе не открывалось; проверки и кадры вне репозитория.
+
+Не добавлены encoder/edit-mode, long-press таймеры, text input/IME/Unicode-раскладка,
+глобальная default group и shortcuts. Group/device/loop нельзя уничтожать в callback;
+аппаратные драйверы подают данные в основном потоке.
+
+Разработчик принял клавиатуру и поручил зафиксировать блок вместе со своими дополнениями.
+Все текущие изменения исходников и примеров включены в коммит. При фиксации
+исходники не менялись, повторная сборка не выполнялась. Следующие подсистемы
+не начинались. build/ и LVGL не изменялись; push не выполнялся.

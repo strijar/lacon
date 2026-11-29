@@ -3,6 +3,7 @@
 #include "display/display.hpp"
 #include "drivers/sdl_window.hpp"
 #include "drivers/sdl_pointer_input.hpp"
+#include "drivers/sdl_keyboard_input.hpp"
 #include "drivers/sdl_event_loop.hpp"
 
 #include <SDL.h>
@@ -11,6 +12,22 @@
 #include <cstring>
 
 namespace examples {
+
+bool setup_keyboard(lacon::Group &group, lacon::Object &root) noexcept {
+    using namespace lacon;
+
+    if (root.focusable()) {
+        if (!group.add(root) ||
+            !root.set_local_style(StyleProperty::BgColor, Color::hex(0x785a20), { Part::Main, State::FocusKey }) ||
+            !root.set_local_style(StyleProperty::BgColor, Color::hex(0xffd86b), { Part::Knob, State::FocusKey }))
+            return false;
+    }
+    for (Object *child = root.first_child(); child; child = child->next_sibling()) {
+        if (!setup_keyboard(group, *child))
+            return false;
+    }
+    return true;
+}
 
 bool parse_sdl_options(int argc, char **argv, SdlOptions &options) noexcept {
     if (argc == 2) {
@@ -42,10 +59,16 @@ int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t hei
         return 1;
     }
 
-    SdlWindow       window(title, width, height);
-    Display         display(root, buffer, window);
-    SdlPointerInput input(display);
-    SdlEventLoop    events(window, &input);
+    SdlWindow window(title, width, height);
+    Display   display(root, buffer, window);
+    Group     group;
+    if (!setup_keyboard(group, root))
+        return 1;
+    SdlPointerInput  input(display);
+    SdlKeyboardInput keyboard(group);
+    SdlEventLoop     events(window, &input, &keyboard);
+    group.focus_next();
+    std::puts("Tab / Shift+Tab: focus; Enter: activate; arrows: value; Escape: cancel; Ctrl+Q: quit");
 
     if (!window.valid() || !display.valid() || !input.valid() || !events.valid()) {
         std::fprintf(stderr, "Cannot initialize SDL example: %s\n", SDL_GetError());

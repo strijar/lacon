@@ -14,6 +14,7 @@
  */
 
 #include "object.hpp"
+#include "group.hpp"
 #include "math.hpp"
 #include "input/pointer_input.hpp"
 #include "display/display.hpp"
@@ -51,6 +52,8 @@ Object::~Object() noexcept {
     if (observer)
         observer->object_destroyed();
 
+    if (group_)
+        group_->remove(*this);
     PointerInput::object_deleted(this);
     invalidate();
     if (display_)

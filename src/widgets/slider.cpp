@@ -191,8 +191,8 @@ void Slider::update_value(Point point) noexcept {
     const bool    hor = horizontal();
     const int32_t length = hor ? track.width() : track.height();
 
-    int64_t       distance = hor ? (reversed_ ? int64_t(track.x2) - point.x : int64_t(point.x) - track.x1)
-                                 : (reversed_ ? int64_t(point.y) - track.y1 : int64_t(track.y2) - point.y);
+    int64_t distance = hor ? (reversed_ ? int64_t(track.x2) - point.x : int64_t(point.x) - track.x1)
+                           : (reversed_ ? int64_t(point.y) - track.y1 : int64_t(track.y2) - point.y);
     // Clamp before multiplication to keep the full int32 value range safe.
 
     if (distance < 0)
@@ -216,6 +216,18 @@ void Slider::on_event(Event &event) noexcept {
     if (event.stopped())
         return;
 
+    if (event.code() == EventCode::Key && (state() & State::Disabled) == State::Default) {
+        const uint32_t key = event.key();
+        const bool     increase = key == uint32_t(Key::Right) || key == uint32_t(Key::Up);
+        if (!increase && key != uint32_t(Key::Left) && key != uint32_t(Key::Down))
+            return;
+        if (increase && value_ < maximum_)
+            set_value(value_ + 1);
+        else if (!increase && value_ > minimum_)
+            set_value(value_ - 1);
+        send_event(EventCode::ValueChanged);
+        return;
+    }
     const EventCode code = event.code();
 
     if (code != EventCode::Pressed && code != EventCode::Pressing && code != EventCode::Released && code != EventCode::PressLost)

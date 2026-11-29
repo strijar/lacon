@@ -7,6 +7,21 @@ namespace lacon {
 
 class Object;
 
+enum class Key : uint32_t {
+    Up = 17,
+    Down = 18,
+    Right = 19,
+    Left = 20,
+    Escape = 27,
+    Delete = 127,
+    Backspace = 8,
+    Enter = 10,
+    Next = 9,
+    Previous = 11,
+    Home = 2,
+    End = 3
+};
+
 enum class EventCode : uint32_t {
     Pressed = 1,
     Pressing = 2,
@@ -16,7 +31,11 @@ enum class EventCode : uint32_t {
     ScrollBegin = 12,
     ScrollEnd = 14,
     Scroll = 15,
-    ValueChanged = 35, // Widget changed through pointer input; param is nullptr.
+    Key = 17,
+    Focused = 19,
+    Defocused = 20,
+    Cancel = 39,
+    ValueChanged = 35, // Widget changed through input; param is nullptr.
     User = 0x10000
 };
 
@@ -40,7 +59,11 @@ class Event {
     // Не владеет param: вызывающий код обеспечивает его время жизни
     // до возврата send_event(). nullptr допустим.
 
-    void *param() const noexcept;
+    void    *param() const noexcept;
+
+    uint32_t key() const noexcept {
+        return code_ == EventCode::Key && param_ ? *static_cast<const uint32_t *>(param_) : 0;
+    }
 
     // Прекращает последующие вызовы только этого события.
     // Уже исполняющийся обработчик должен сам выполнить return.
