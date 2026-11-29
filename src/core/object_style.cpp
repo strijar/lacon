@@ -217,7 +217,7 @@ bool Object::get_local_style(StyleProperty property, StyleValue &value, StyleSel
     return false;
 }
 
-bool Object::find_style_core(StyleProperty property, StyleValue &value, Part part) const noexcept {
+bool Object::find_style_core(StyleProperty property, StyleValue &value, Part part, State state) const noexcept {
     int best_weight = -1;
 
     for (unsigned i = 0; i < style_count_; ++i) {
@@ -228,13 +228,13 @@ bool Object::find_style_core(StyleProperty property, StyleValue &value, Part par
 
         const uint16_t required = uint16_t(entry.selector.state);
 
-        if ((required & ~uint16_t(state_)) != 0 || int(required) <= best_weight)
+        if ((required & ~uint16_t(state)) != 0 || int(required) <= best_weight)
             continue;
 
         if (!entry.style->get(property, value))
             continue;
 
-        if (required == uint16_t(state_))
+        if (required == uint16_t(state))
             return true;
 
         best_weight = required;
@@ -243,11 +243,11 @@ bool Object::find_style_core(StyleProperty property, StyleValue &value, Part par
     return best_weight >= 0;
 }
 
-bool Object::find_style_value(StyleProperty property, StyleValue &value, Part part) const noexcept {
+bool Object::find_style_for_state(StyleProperty property, StyleValue &value, Part part, State state) const noexcept {
     if (!valid_part(part) || style_property_type(property) == StyleValueType::Invalid)
         return false;
 
-    if (find_style_core(property, value, part))
+    if (find_style_core(property, value, part, state))
         return true;
 
     const bool inherited = (uint8_t(style_property_flags(property)) & uint8_t(StylePropertyFlag::Inheritable)) != 0;
@@ -255,15 +255,25 @@ bool Object::find_style_value(StyleProperty property, StyleValue &value, Part pa
     if (!inherited)
         return false;
 
-    if (part != Part::Main && find_style_core(property, value, Part::Main))
+    if (part != Part::Main && find_style_core(property, value, Part::Main, state))
         return true;
 
     for (const Object *ancestor = parent_; ancestor; ancestor = ancestor->parent_) {
-        if (ancestor->find_style_core(property, value, Part::Main))
+        if (ancestor->find_style_core(property, value, Part::Main, ancestor->state_))
             return true;
     }
 
     return false;
+}
+
+bool Object::find_style_value(StyleProperty property, StyleValue &value, Part part) const noexcept {
+    return find_style_for_state(property, value, part, state_);
+}
+
+StyleValue Object::style_value_for_state(StyleProperty property, Part part, State state) const noexcept {
+    StyleValue value;
+
+    return find_style_for_state(property, value, part, state) ? value : style_default_value(property);
 }
 
 StyleValue Object::style_value(StyleProperty property, Part part) const noexcept {

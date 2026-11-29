@@ -9,6 +9,7 @@
 %feature("director") lacon::Dropdown;
 %feature("director") lacon::Textarea;
 %feature("director") lacon::Spinbox;
+%feature("director") lacon::Table;
 %{
 #include <new>
 #include "core/object.hpp"
@@ -22,6 +23,7 @@
 #include "widgets/dropdown.hpp"
 #include "widgets/textarea.hpp"
 #include "widgets/spinbox.hpp"
+#include "widgets/table.hpp"
 #include "draw/png.hpp"
 #include "display/display.hpp"
 #include "python/binding.hpp"
@@ -81,6 +83,22 @@
 }
 %feature("director:except") lacon::Label::on_draw {
     if ($error) return false;
+}
+%feature("director:except") lacon::Table::on_event {
+    if ($error) event.stop();
+}
+%feature("director:except") lacon::Table::on_draw {
+    if ($error) return false;
+}
+%feature("director:except") lacon::Table::on_draw_cell {
+    if ($error) return false;
+}
+// Cell bounds cross the callback boundary by value, never as a stack view.
+%typemap(directorin) lacon::Area {
+    lacon::Area *copy = new (std::nothrow) lacon::Area($1);
+    if (!copy) { PyErr_NoMemory(); return false; }
+    $input = SWIG_NewPointerObj(copy, $descriptor(lacon::Area *), SWIG_POINTER_OWN);
+    if (!$input) return false;
 }
 %feature("director:except") lacon::Spinbox::on_event {
     if ($error) event.stop();
@@ -152,6 +170,7 @@ void lacon::_python_forget_director(const lacon::Object *object) noexcept {
 %exception lacon::Object::~Object() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Button::~Button() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Label::~Label() { lacon::_python_forget_director(arg1); $action }
+%exception lacon::Table::~Table() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Spinbox::~Spinbox() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Textarea::~Textarea() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Dropdown::~Dropdown() { lacon::_python_forget_director(arg1); $action }
@@ -214,6 +233,7 @@ OBJECT_POINTER(lacon::Switch)
 OBJECT_POINTER(lacon::Dropdown)
 OBJECT_POINTER(lacon::Textarea)
 OBJECT_POINTER(lacon::Spinbox)
+OBJECT_POINTER(lacon::Table)
 %typemap(in) lacon::Object & (PyObject *object_proxy) {
     object_proxy = $input;
     void *pointer = nullptr;
@@ -239,6 +259,17 @@ OBJECT_POINTER(lacon::Spinbox)
 %feature("nodirector") lacon::Dropdown::focusable;
 %feature("nodirector") lacon::Textarea::focusable;
 %ignore lacon::Object::draw_part;
+%ignore lacon::Object::style_value_for_state;
+%ignore lacon::Object::scroll_content_size;
+%ignore lacon::Object::scroll_dispatching;
+%ignore lacon::Table::scroll_content_size;
+%ignore lacon::Table::measure_content;
+%feature("nodirector") lacon::Table::focusable;
+%ignore lacon::Table::set_cell_user_data;
+%ignore lacon::Table::cell_user_data;
+%ignore lacon::Table::cell_style_value;
+%ignore lacon::Table::set_cell_style(uint32_t, uint32_t, StyleProperty, const void *);
+%rename(None_) lacon::TableCellControl::None;
 %ignore lacon::Switch::extra_draw_size;
 %ignore lacon::Switch::press_locked;
 %ignore lacon::Object::extra_draw_size;
@@ -329,6 +360,7 @@ OBJECT_POINTER(lacon::Spinbox)
 %ignore lacon::Layer::text;
 %ignore lacon::Layer::image;
 %include "draw/draw.hpp"
+%include "widgets/table.hpp"
 %include "draw/png.hpp"
 %include "display/display_output.hpp"
 %include "display/display.hpp"

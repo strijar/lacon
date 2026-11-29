@@ -21,7 +21,7 @@
 - [x] Python: generated new → MemoryError, shared Style и виртуальные on_event/on_draw для Object/виджетов — реализация принята. Указательные свойства, overrides драйверов и borrowed text/image tasks из Python не входят в текущий блок.
 - [x] Layout + Flex: padding/gaps, row/column, wrap/reverse, alignment/grow, пересчёт дерева, content/percent sizing; визуальные SDL-примеры C++/Python — реализация принята.
 - [x] Grid: fixed/CONTENT/FR tracks, spans, alignment/Stretch, shared/local styles и визуальный SDL-пример C++ — реализация принята; subgrid/RTL и Python-владение шаблонами не входят в блок.
-- [x] Scrolling: bounded container offsets, drag/SDL wheel, ancestor selection, scroll events, auto scrollbars, C++/Python SDL-примеры — реализация принята. Inertia/elastic/snap, RTL, scroll-to-view и прокрутка собственного рисунка виджета отложены.
+- [x] Scrolling: bounded container offsets, drag/SDL wheel, ancestor selection, scroll events, auto scrollbars, C++/Python SDL-примеры — реализация принята. Inertia/elastic/snap, RTL, scroll-to-view и прокрутка собственного рисунка виджета были отложены; focus reveal добавлен с клавиатурой, intrinsic scrolling — для Table.
 - [x] Draw: скруглённые прямоугольники и границы — реализация принята; AA4 LVGL, стороны/opacity/BorderPost, учёт границы в content geometry, SDL-примеры C++/Python. ClipCorner, тени и градиенты не входят в блок.
 - [x] Slider — реализация принята: одно значение, int32 range/reverse, Auto/Horizontal/Vertical, Main/Indicator/Knob, pointer capture/scroll chain, ValueChanged и SDL-примеры C++/Python. Range с двумя ручками, Symmetrical, RTL и encoder отложены.
 - [x] Switch — реализация принята: State::Checked, переключение при Released без scrolling, ValueChanged, Auto/Horizontal/Vertical, Main/Indicator/Knob, signed knob padding, SDL-примеры C++/Python. Анимации, RTL, encoder и темы отложены.
@@ -39,7 +39,7 @@
 - [ ] Textarea: RTL/Bidi, shaping и перемещение по grapheme clusters.
 - [ ] Textarea: ручная прокрутка собственного текста мышью/колесом и scrollbar.
 - [x] Spinbox — реализация принята: наследование Textarea, int32 value/range, 1..10 цифр и decimal point, шаг разряда, rollover/zero crossing LVGL, pointer/keyboard, SDL-примеры C++/Python. Encoder и свободный ввод числовой строки отложены.
-- [ ] Table — строки/столбцы, выбор, scrolling и пользовательское рисование ячеек.
+- [x] Table — реализация принята: строки/столбцы, wrap/crop/merge-right, Items и индивидуальные стили/отступы, данные ячеек, custom drawing, pointer/keyboard, set_selected_cell с показом в viewport, SDL-примеры C++/Python. RTL, encoder, анимации и редактирование ячеек не входят в блок.
 - [ ] Экранная Keyboard — после Textarea; определить необходимую часть Buttonmatrix LVGL.
 - [ ] Отдельные последующие блоки: timers/animations, encoder, графические layers/group opacity и gradients. Image transforms/recolor отмечены выше.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.

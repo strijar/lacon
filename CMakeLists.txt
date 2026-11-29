@@ -36,6 +36,7 @@ add_library(lacon STATIC
     src/widgets/image.cpp
     src/widgets/dropdown.cpp
     src/widgets/textarea.cpp
+    src/widgets/table.cpp
     src/widgets/spinbox.cpp
     src/widgets/switch.cpp
     src/widgets/slider.cpp
@@ -101,6 +102,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(table examples/table/main.cpp)
+    target_link_libraries(table PRIVATE lacon_example_sdl)
+    target_compile_options(table PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(spinbox examples/spinbox/main.cpp)
     target_link_libraries(spinbox PRIVATE lacon_example_sdl)

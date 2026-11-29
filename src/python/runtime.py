@@ -34,6 +34,10 @@ def _sweep():
             for lifetime in tuple(styles):
                 if not _python_alive(lifetime):
                     styles.pop(lifetime, None)
+            table_data = getattr(root, '_table_data', {})
+            for lifetime in tuple(table_data):
+                if not _python_alive(lifetime):
+                    table_data.pop(lifetime, None)
             resources = getattr(root, '_resources', {})
             for lifetime in tuple(resources):
                 if not _python_alive(lifetime):
@@ -121,6 +125,8 @@ _draw_queries = frozenset((
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
     'focusable', 'wrap', 'frozen', 'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
     'step', 'digit_count', 'decimal_position', 'rollover',
+    'row_count', 'column_count', 'column_width', 'row_height', 'cell_value',
+    'has_cell_control', 'selected_row', 'selected_column', 'cell_area', 'on_draw_cell',
     'one_line', 'password_mode', 'length', 'cursor_position',
     'options', 'option_count', 'selected', 'selected_text', 'is_open',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
@@ -262,7 +268,8 @@ DrawBuffer.pixels = _guard(_python_pixels)  # A bytes copy, never a dangling vie
 
 
 def _resource_setter(original):
-    def bind(self, resource):
+    def bind(self, *args):
+        resource = args[-1]
         _check(self)
         _require_not_drawing()
         if resource is not None:
@@ -280,13 +287,15 @@ def _resource_setter(original):
             # an alias must keep resources alive even after that proxy disappears.
             if not any(r is resource for r in resources):
                 resources.append(resource)
-        return original(self, resource)
+        return original(self, *args)
     return bind
 
 
 Label.set_font = _resource_setter(Label.set_font)
 Dropdown.set_font = _resource_setter(Dropdown.set_font)
 Textarea.set_font = _resource_setter(Textarea.set_font)
+Table.set_font = _resource_setter(Table.set_font)
+Table.set_cell_font = _resource_setter(Table.set_cell_font)
 Image.set_source = _resource_setter(Image.set_source)
 
 
@@ -449,3 +458,53 @@ Object.remove_event_handler = _remove_event_handler
 Object.send_event = _guard(_python_send_event)  # code only; no raw void* param.
 
 del _class, _name, _method, _names
+
+
+# Python-owned cell payloads use the native Table lifetime, shared by aliases.
+# They are released at Python boundaries, never from a C++ destructor.
+def _table_payloads(self):
+    owner = _owner(self)
+    if not hasattr(owner, '_table_data'):
+        owner._table_data = {}
+    return owner._table_data.setdefault(self._lifetime, {})
+
+
+def _table_set_data(self, row, column, data):
+    _check(self)
+    _require_not_drawing()
+    if not isinstance(row, int) or not isinstance(column, int):
+        raise TypeError('cell coordinates must be integers')
+    if row < 0 or column < 0 or row >= coord_max or column >= coord_max // 100:
+        return False
+    if not self.set_dimensions(max(self.row_count(), row + 1), max(self.column_count(), column + 1)):
+        return False
+    payloads = _table_payloads(self)
+    old = payloads.get((row, column))  # Keep finalizers outside the update.
+    payloads[(row, column)] = data
+    self.invalidate()
+    return True
+
+
+def _table_get_data(self, row, column):
+    _check(self)
+    return getattr(_owner(self), '_table_data', {}).get(self._lifetime, {}).get((row, column))
+
+
+def _table_resize(original):
+    def resize(self, *args):
+        result = original(self, *args)
+        if result:
+            payloads = getattr(_owner(self), '_table_data', {}).get(self._lifetime, {})
+            rows, columns = self.row_count(), self.column_count()
+            # Detach all removed payloads before running their finalizers.
+            removed = [payloads.pop(key) for key in tuple(payloads)
+                       if key[0] >= rows or key[1] >= columns]
+        return result
+    return resize
+
+
+Table.set_cell_user_data = _table_set_data
+Table.cell_user_data = _table_get_data
+Table.set_dimensions = _table_resize(Table.set_dimensions)
+Table.set_row_count = _table_resize(Table.set_row_count)
+Table.set_column_count = _table_resize(Table.set_column_count)

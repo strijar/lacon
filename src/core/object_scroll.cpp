@@ -1,6 +1,6 @@
 /* Adapted from LVGL src/core/lv_obj_scroll.c (e69930b22c79def511f5985b3028d56d0b7dcf79):
  * child bounds, bounded scroll, raw child translation, readjust and auto scrollbars.
- * LTR containers, synchronous only; no intrinsic drawing, floating children,
+ * LTR containers, synchronous only; no floating children,
  * animations, elastic scrolling or snap. Layout readjust never dispatches events. */
 /*
  * MIT licence
@@ -41,7 +41,9 @@ bool Object::set_scroll_direction(ScrollDirection direction) noexcept {
 }
 
 Size Object::scroll_extent() const noexcept {
-    int64_t right = 0, bottom = 0;
+    const Size intrinsic = scroll_content_size();
+    int64_t    right = max(0, intrinsic.width - content_width());
+    int64_t    bottom = max(0, intrinsic.height - content_height());
 
     for (const Object *child = first_child_; child; child = child->next_sibling_) {
         if (child->hidden_)

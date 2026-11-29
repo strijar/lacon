@@ -144,7 +144,7 @@ class Object {
         return ignore_layout_;
     }
 
-    // Container scrolling: moves children, not this object's own drawing.
+    // Scrolling moves children; intrinsic widgets also offset their own drawing.
     // Input is opt-in (None by default). Programmatic scrolling ignores this mask.
 
     bool            set_scroll_direction(ScrollDirection direction) noexcept;
@@ -160,7 +160,7 @@ class Object {
         return scroll_.y;
     }
 
-    // Maximum offsets from current child geometry. Call update_layout first
+    // Maximum offsets from current child and intrinsic content geometry. Call update_layout first
     // for fresh bounds. Hidden children are excluded, ignore_layout children are not.
 
     Size scroll_extent() const noexcept;
@@ -306,6 +306,21 @@ class Object {
 
     bool draw_part(Layer &layer, const Area &bounds, Part part) const noexcept;
 
+    // Resolve a virtual part state without mutating the Object during drawing.
+
+    StyleValue style_value_for_state(StyleProperty property, Part part, State state) const noexcept;
+
+    // Opt-in intrinsic scrolling, corresponding to LVGL self_size. Widgets that
+    // override this hook must subtract scroll_x/y when drawing their content.
+
+    virtual Size scroll_content_size() const noexcept {
+        return {};
+    }
+
+    bool scroll_dispatching() const noexcept {
+        return scroll_dispatching_;
+    }
+
     // Native widget hooks, following LVGL ext_draw_size, PRESS_LOCK and scroll chain.
     // Pure queries: no events, mutation or deletion. Children still clip to area().
 
@@ -345,7 +360,8 @@ class Object {
     void release_styles() noexcept;
     bool insert_style(const Style *style, StyleSelector selector, bool local) noexcept;
     bool set_local_style_value(StyleProperty property, StyleValue value, StyleSelector selector) noexcept;
-    bool find_style_core(StyleProperty property, StyleValue &value, Part part) const noexcept;
+    bool find_style_core(StyleProperty property, StyleValue &value, Part part, State state) const noexcept;
+    bool find_style_for_state(StyleProperty property, StyleValue &value, Part part, State state) const noexcept;
 
     void release_event_handlers() noexcept;
 
