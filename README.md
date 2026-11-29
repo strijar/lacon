@@ -1375,3 +1375,7 @@ PYTHONPATH="$lacon_build_dir/python" python3 examples/python/lines.py /path/to/f
 массива dB, заполнение, peak hold/decay и сдвиг истории пиков. Исходники находятся
 в `extra/widgets`, а анимированный SDL-пример — в `extra/examples/spectrum`.
 Подключение, лицензия и запуск описаны в [extra/README.md](extra/README.md).
+
+В той же цели доступен `lacon::Waterfall`: двойной кольцевой буфер XRGB8888,
+палитра из Gradient и сдвиг истории при перестройке. SDL-пример — `waterfall`;
+команды сборки и контракт данных также приведены в `extra/README.md`.
