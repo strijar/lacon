@@ -14,6 +14,8 @@ namespace lacon {
 // Password is visual masking only; text() still returns the original plaintext.
 // Text uses Main styles; the thin cursor uses Cursor Width (minimum 1) and rectangle styles.
 
+class Keyboard;
+
 class Textarea : public Object {
   public:
     explicit Textarea(Object *parent = nullptr) noexcept;
@@ -81,6 +83,9 @@ class Textarea : public Object {
     bool set_text_silent(const char *text) noexcept;
 
   private:
+    friend class Keyboard;
+    Keyboard *keyboards_ = nullptr; // Non-owning intrusive bindings; no callbacks on detach.
+
     bool        replace(uint32_t first, uint32_t last, const char *insert, bool notify = true) noexcept;
     std::size_t byte_position(uint32_t position) const noexcept;
     bool        descriptor(TextDescriptor &d) const noexcept;

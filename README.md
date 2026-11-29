@@ -1173,3 +1173,97 @@ merge/crop, индивидуальные отступы, данные ячеек
 к последней/первой ячейке. `--frames 30` ограничивает прогон. RTL/Bidi, encoder,
 анимированная прокрутка, объединение строк и редактирование текста ячейки не входят
 в этот блок.
+
+## Экранная Keyboard
+
+В подключённой LVGL пользовательские раскладки поддерживаются через
+`lv_keyboard_set_map(kb, mode, map, ctrl_map)` и `LV_KEYBOARD_MODE_USER_1..USER_4`.
+Они сосуществуют с `TEXT_LOWER`, `TEXT_UPPER`, `SPECIAL` и `NUMBER`.
+Стандартный callback знает переходы между встроенными режимами; переход к своему
+USER-режиму задаёт приложение. Источники: `lvgl/src/widgets/keyboard/lv_keyboard.h/.c`
+и `lvgl/src/widgets/buttonmatrix/lv_buttonmatrix.c`.
+
+Lacon `Keyboard` сохраняет эти восемь режимов (`KeyboardMode`) и геометрию
+Buttonmatrix: равные по высоте строки, относительные ширины клавиш 1..15,
+Main padding и PadRow/PadColumn, hit-test, навигацию и стили Items. Отдельные
+Button/Label на каждую клавишу не создаются. Английские lower/upper, знаки и цифровой
+блок используют статические карты; конструктор Keyboard не выделяет память.
+
+Пользовательскую карту описывает небольшой `KeyboardMap`, владеющий UTF-8 подписями:
+
+```cpp
+lacon::KeyboardMap ru;
+ru.add_key("й");
+ru.add_key("ц");
+ru.add_key("у");
+ru.new_row();
+ru.add_key("EN", 2, lacon::KeyboardAction::ChangeMode, lacon::KeyboardMode::TextLower);
+ru.add_key("1#", 2, lacon::KeyboardAction::ChangeMode, lacon::KeyboardMode::Special);
+ru.add_key(" ", 6);
+ru.add_key("Удалить", 3, lacon::KeyboardAction::Backspace);
+keyboard.set_map(lacon::KeyboardMode::User1, ru);
+keyboard.set_mode(lacon::KeyboardMode::User1);
+```
+
+Проверяйте bool результатов (в примере выше проверки опущены для краткости).
+`new_row()` отделяет строки и отвергает пустую строку; предел — 32 строки / 1024 клавиши.
+`add_key(text, width, action, target_mode, control)` копирует подпись, проверяет UTF-8
+и сохраняет старую карту при отказе. `KeyboardControl` поддерживает Hidden, Disabled
+и Checked; скрытая клавиша сохраняет место в строке. В `set_map` карта копируется
+целиком до замены: builder можно сразу удалить/изменить, ошибка оставляет старую
+раскладку. Карты принадлежат конкретной Keyboard, не являются глобальной настройкой.
+`reset_map(mode)` восстанавливает встроенную карту либо освобождает USER-слот;
+при удалении активного USER выбирается TextLower. `has_map` проверяет доступность.
+
+Подпись и `KeyboardAction` независимы: Text вставляет всю строку, Backspace/Delete
+удаляют символ, Left/Right двигают курсор, Enter вставляет LF в multiline либо
+посылает Ready однострочному полю. Ready/Cancel сначала идут клавиатуре, затем её
+текущему полю; скрытие клавиатуры остаётся решением приложения. ToggleSign сохраняет
+семантику цифровой карты LVGL: добавить '-', либо заменить ведущие '+'/'-'.
+ChangeMode выбирает указанный режим; NextLayout (встроенная кнопка Lang) перебирает
+TextLower и настроенные User1..User4. Установка своей upper-карты и переключателя
+регистра выполняется теми же методами; зарезервированных текстовых подписей нет.
+
+`set_textarea(Textarea*)` связывает клавиатуру с полем, `nullptr` отключает её.
+Связь невладеющая; поле при уничтожении отсоединяет все связанные клавиатуры.
+Удаление клавиатуры снимает только её связь. Это небольшой интрузивный список в
+Textarea, без глобального реестра, очереди удаления или конфликта с Python lifetime
+observer. Binding не меняет Group focus; приложение может выбирать поле из его
+Focused callback. Нажатие Keyboard не забирает фокус редактора (адаптация LVGL
+CLICK_FOCUSABLE). Tab может отдельно сфокусировать клавиатуру для управления
+стрелками и Enter. Поле с Disabled не редактируется.
+
+Активация всех клавиш происходит на отпускании без scrolling — режим click-trigger
+Buttonmatrix. `activate_button(index)` позволяет выполнить то же действие программно:
+ValueChanged вызывает стандартное действие в `on_event`, затем прикладные callbacks.
+False означает неверную/недоступную клавишу, отказ редактирования/аллокации либо
+удаление клавиатуры или поля из callback; после возможного удаления нельзя обращаться
+к объекту. ValueChanged param служебный: используйте activate_button, не отправляйте
+его вручную с произвольным указателем. `selected_button`, `button_count`, `button_text`
+и `button_area` позволяют анализировать текущую карту; смена карты сбрасывает выбор.
+Замена карты при удерживаемой клавише отменяет нажатие до следующего Pressed.
+
+Стили: Main — панель и gaps; Items — фон, граница/radius, текст/шрифт/opacity и
+внутренние отступы. Подписи центрируются и обрезаются по клавише. Checked выделяет
+функциональные кнопки, Pressed — нажатую, FocusKey — выбранную с клавиатуры;
+Disabled поддержан как для виджета, так и для отдельных клавиш. `set_font` заимствует
+FreeType Font. Символьный шрифт LVGL не требуется: Back/Enter/Left/Right/OK — обычные
+подписи, которые можно заменить в своей карте.
+
+Python получает тот же KeyboardMap/add_key/new_row/set_map API из заголовков.
+Карта копируется, Font удерживается до удаления Keyboard; target остаётся невладеющим.
+`textarea()` возвращает проверяемую alias-ссылку, удерживающую реальный Python-корень
+поля, даже если клавиатура находится в другом дереве. on_event/on_draw и ограничения
+на мутации при рисовании работают так же, как у других виджетов.
+
+```sh
+cmake --build "$lacon_build_dir" -j2
+"$lacon_build_dir/keyboard" /path/to/font.ttf
+PYTHONPATH="$lacon_build_dir/python" python3 examples/python/keyboard.py /path/to/font.ttf
+```
+
+Нужны прежние `LACON_BUILD_SDL_EXAMPLE` / `LACON_BUILD_PYTHON`. Примеры C++/Python
+показывают два поля (one-line/multiline), английский, русскую пользовательскую карту,
+цифры/знаки и Ready/Cancel. `--frames` ограничивает прогон; обычно окно работает до
+закрытия/Ctrl+Q. Popovers, long-press/autorepeat, RTL/Bidi и encoder пока не реализованы;
+универсальный Buttonmatrix как отдельный виджет в этот блок не входит.

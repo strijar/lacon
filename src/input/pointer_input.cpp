@@ -169,7 +169,7 @@ void PointerInput::press(bool was_down) noexcept {
         active_ = hit();
         press_origin_ = point_;
         click_eligible_ = !was_down && active_ && enabled(*active_);
-        if (click_eligible_ && active_->group()) {
+        if (click_eligible_ && active_->group() && active_->click_focusable()) {
             active_->group()->focus(*active_, false);
             if (reset_query_ || !active_)
                 return;

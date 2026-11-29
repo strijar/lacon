@@ -328,6 +328,12 @@ class Object {
         return 0;
     }
 
+    // LVGL CLICK_FOCUSABLE: screen keyboards retain the editing field's focus.
+
+    virtual bool click_focusable() const noexcept {
+        return true;
+    }
+
     virtual bool press_locked() const noexcept {
         return false;
     }

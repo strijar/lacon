@@ -919,3 +919,47 @@ failure уже выполненное автоматическое расшир�
 не менялись, повторная сборка не выполнялась. Исходный неотслеживаемый build/
 сохранён; LVGL не изменена, её HEAD совпадает с gitlink. Push не выполнялся.
 Следующие подсистемы не начинались.
+
+## Экранная Keyboard
+
+После принятого Table (f603b8e) по поручению разработчика реализована экранная
+клавиатура. В подключённой LVGL изучены widgets/keyboard/lv_keyboard.h/.c и
+widgets/buttonmatrix/lv_buttonmatrix.c: set_map, User1..User4, действия Textarea,
+взвешенные строки, padding/gaps, hit-test, навигация и состояния Items.
+LVGL поддерживает пользовательские карты наряду с английскими/цифровыми;
+приложение задаёт переход к USER-режиму. В Lacon это явное действие ChangeMode,
+независимое от подписи; Lang перебирает установленные пользовательские карты.
+
+Созданы src/widgets/keyboard.hpp/.cpp, examples/keyboard/main.cpp и
+examples/python/keyboard.py. Добавлен небольшой owned KeyboardMap для сборки карт
+общим C++/Python API. set_map копирует карту до замены; defaults статические, без
+аллокации конструктора Keyboard. У каждого Keyboard свои USER/override-карты.
+Сохранены режимы, веса, навигация и actions LVGL; отдельного Buttonmatrix и
+дочерних Button/Label на каждую клавишу нет. Все клавиши используют click-trigger.
+
+Изменены Object/PointerInput (CLICK_FOCUSABLE hook), Textarea (интрузивные невладеющие
+связи для безопасного detach при уничтожении), CMake и Python lacon.i/runtime.py.
+Нажатие экранной клавиатуры не забирает фокус поля. Actions поддерживают UTF-8,
+backspace/delete, cursor, one-line Ready / multiline LF, Cancel, смену режима и
+смену знака. Callbacks могут заменить карту, удалить поле, клавиатуру или предка.
+Python сохраняет guards/overrides и удержание Font; карта копируется, getter поля
+учитывает его собственное дерево. Обновлены README, TODO и STATUS.
+
+Итоговая SDL+Python сборка успешна без предупреждений. Исправлено обнаруженное
+при сборке совпадение имён ready в C++-примере, после чего сборка повторена.
+Новые C++/Python примеры и прежний Textarea прошли SDL dummy прогоны; кадры EN/RU
+просмотрены. Целевые временные проверки подтвердили переключение раскладок,
+кириллицу/удаление Unicode, multiline/Ready/Cancel/sign/password, сохранение фокуса,
+навигацию, disabled/hidden/weights, отмену held press при замене режима, отказы
+копирования карты и удаление обеих сторон/родителя из callbacks. Проверены замена
+карты из Textarea callback, несколько Keyboard на одно поле, Python close карты,
+независимые деревья/alias lifetime и запрет мутаций в on_draw.
+
+C++ оформлен clang-format и проходом semantic-c-cpp-spacing. Проверки/кадры вне
+репозитория; GUI-окно на рабочем столе не открывалось. Popovers, autorepeat/timers,
+RTL/Bidi и encoder не добавлены.
+
+Разработчик принял экранную Keyboard и поручил создать коммит. При фиксации
+исходники не менялись, повторная сборка не выполнялась. Исходный build/ сохранён,
+LVGL не изменена, её HEAD совпадает с gitlink. Следующие подсистемы не начинались,
+push не выполнялся.

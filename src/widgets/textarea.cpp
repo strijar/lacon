@@ -16,6 +16,7 @@
  */
 
 #include "textarea.hpp"
+#include "keyboard.hpp"
 #include "core/text_private.hpp"
 #include "core/math.hpp"
 #include "draw/draw_label_private.hpp"
@@ -31,6 +32,9 @@ Textarea::Textarea(Object *parent) noexcept
 }
 
 Textarea::~Textarea() noexcept {
+    while (keyboards_)
+        keyboards_->detach_textarea();
+
     delete[] text_;
     delete[] mask_;
 }

@@ -125,6 +125,7 @@ _draw_queries = frozenset((
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
     'focusable', 'wrap', 'frozen', 'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
     'step', 'digit_count', 'decimal_position', 'rollover',
+    'mode', 'has_map', 'button_count', 'button_text', 'button_area', 'selected_button', 'textarea',
     'row_count', 'column_count', 'column_width', 'row_height', 'cell_value',
     'has_cell_control', 'selected_row', 'selected_column', 'cell_area', 'on_draw_cell',
     'one_line', 'password_mode', 'length', 'cursor_position',
@@ -158,7 +159,7 @@ def _guard(original):
 # Generated method bodies stay unchanged. Guard the few included native classes.
 _object_classes = tuple(c for c in tuple(globals().values())
                         if isinstance(c, type) and issubclass(c, Object))
-_resource_classes = (Font, DrawBuffer, Display, Style, Group)
+_resource_classes = (Font, DrawBuffer, Display, Style, Group, KeyboardMap)
 if 'SdlWindow' in globals():
     _resource_classes += (SdlWindow, SdlPointerInput, KeyboardInput, SdlKeyboardInput, SdlEventLoop)
 
@@ -239,7 +240,7 @@ def _exit(self, *_):
     self.close()
 
 
-_dependencies = {Font: (), DrawBuffer: (), Style: (), Group: (),
+_dependencies = {Font: (), DrawBuffer: (), Style: (), Group: (), KeyboardMap: (),
                  Display: ((0, 'root'), (1, 'buffer'), (2, 'output'))}
 if 'SdlWindow' in globals():
     _dependencies.update({SdlWindow: (), SdlPointerInput: ((0, 'display'),), SdlKeyboardInput: ((0, 'group'),),
@@ -294,6 +295,7 @@ def _resource_setter(original):
 Label.set_font = _resource_setter(Label.set_font)
 Dropdown.set_font = _resource_setter(Dropdown.set_font)
 Textarea.set_font = _resource_setter(Textarea.set_font)
+Keyboard.set_font = _resource_setter(Keyboard.set_font)
 Table.set_font = _resource_setter(Table.set_font)
 Table.set_cell_font = _resource_setter(Table.set_cell_font)
 Image.set_source = _resource_setter(Image.set_source)
@@ -508,3 +510,38 @@ Table.cell_user_data = _table_get_data
 Table.set_dimensions = _table_resize(Table.set_dimensions)
 Table.set_row_count = _table_resize(Table.set_row_count)
 Table.set_column_count = _table_resize(Table.set_column_count)
+
+
+_native_keyboard_set_map = Keyboard.set_map
+_native_keyboard_textarea = Keyboard.textarea
+
+
+def _keyboard_set_map(self, mode, mapping):
+    _check(mapping)
+    return _native_keyboard_set_map(self, mode, mapping)
+
+
+def _keyboard_textarea(self):
+    result = _native_keyboard_textarea(self)
+    if result is None:
+        return None
+    _register(result)
+    # A target can belong to a different Python-owned tree. Keep its actual root,
+    # not the Keyboard's root. Native-only trees remain externally owned.
+    ancestor = result
+    while True:
+        parent = _lacon.Object_parent(ancestor)
+        if parent is None:
+            break
+        _register(parent)
+        ancestor = parent
+    for root in tuple(_roots):
+        if int(root.this) == int(ancestor.this) and _python_alive(root._lifetime):
+            if result is not root:
+                result._tree_owner = root
+            break
+    return result
+
+
+Keyboard.set_map = _keyboard_set_map
+Keyboard.textarea = _keyboard_textarea

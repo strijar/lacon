@@ -40,7 +40,7 @@
 - [ ] Textarea: ручная прокрутка собственного текста мышью/колесом и scrollbar.
 - [x] Spinbox — реализация принята: наследование Textarea, int32 value/range, 1..10 цифр и decimal point, шаг разряда, rollover/zero crossing LVGL, pointer/keyboard, SDL-примеры C++/Python. Encoder и свободный ввод числовой строки отложены.
 - [x] Table — реализация принята: строки/столбцы, wrap/crop/merge-right, Items и индивидуальные стили/отступы, данные ячеек, custom drawing, pointer/keyboard, set_selected_cell с показом в viewport, SDL-примеры C++/Python. RTL, encoder, анимации и редактирование ячеек не входят в блок.
-- [ ] Экранная Keyboard — после Textarea; определить необходимую часть Buttonmatrix LVGL.
+- [x] Экранная Keyboard — реализация принята: геометрия Buttonmatrix без отдельных объектов клавиш, английский lower/upper, Special/Number и User1..User4, копируемый KeyboardMap, Textarea binding с безопасным detach, pointer/keyboard, стили Items, SDL-примеры C++/Python с русской раскладкой. Popovers, autorepeat, RTL/Bidi и encoder отложены.
 - [ ] Отдельные последующие блоки: timers/animations, encoder, графические layers/group opacity и gradients. Image transforms/recolor отмечены выше.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 

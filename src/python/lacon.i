@@ -10,6 +10,7 @@
 %feature("director") lacon::Textarea;
 %feature("director") lacon::Spinbox;
 %feature("director") lacon::Table;
+%feature("director") lacon::Keyboard;
 %{
 #include <new>
 #include "core/object.hpp"
@@ -24,6 +25,7 @@
 #include "widgets/textarea.hpp"
 #include "widgets/spinbox.hpp"
 #include "widgets/table.hpp"
+#include "widgets/keyboard.hpp"
 #include "draw/png.hpp"
 #include "display/display.hpp"
 #include "python/binding.hpp"
@@ -82,6 +84,12 @@
     if ($error) return false;
 }
 %feature("director:except") lacon::Label::on_draw {
+    if ($error) return false;
+}
+%feature("director:except") lacon::Keyboard::on_event {
+    if ($error) event.stop();
+}
+%feature("director:except") lacon::Keyboard::on_draw {
     if ($error) return false;
 }
 %feature("director:except") lacon::Table::on_event {
@@ -170,6 +178,7 @@ void lacon::_python_forget_director(const lacon::Object *object) noexcept {
 %exception lacon::Object::~Object() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Button::~Button() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Label::~Label() { lacon::_python_forget_director(arg1); $action }
+%exception lacon::Keyboard::~Keyboard() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Table::~Table() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Spinbox::~Spinbox() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Textarea::~Textarea() { lacon::_python_forget_director(arg1); $action }
@@ -234,6 +243,7 @@ OBJECT_POINTER(lacon::Dropdown)
 OBJECT_POINTER(lacon::Textarea)
 OBJECT_POINTER(lacon::Spinbox)
 OBJECT_POINTER(lacon::Table)
+OBJECT_POINTER(lacon::Keyboard)
 %typemap(in) lacon::Object & (PyObject *object_proxy) {
     object_proxy = $input;
     void *pointer = nullptr;
@@ -274,6 +284,10 @@ OBJECT_POINTER(lacon::Table)
 %ignore lacon::Switch::press_locked;
 %ignore lacon::Object::extra_draw_size;
 %ignore lacon::Object::press_locked;
+%ignore lacon::Object::click_focusable;
+%ignore lacon::Keyboard::click_focusable;
+%feature("nodirector") lacon::Keyboard::focusable;
+%rename(None_) lacon::KeyboardControl::None;
 %ignore lacon::Object::scroll_chain_direction;
 %ignore lacon::Slider::extra_draw_size;
 %ignore lacon::Slider::press_locked;
@@ -361,6 +375,7 @@ OBJECT_POINTER(lacon::Table)
 %ignore lacon::Layer::image;
 %include "draw/draw.hpp"
 %include "widgets/table.hpp"
+%include "widgets/keyboard.hpp"
 %include "draw/png.hpp"
 %include "display/display_output.hpp"
 %include "display/display.hpp"
