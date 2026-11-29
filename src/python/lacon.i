@@ -375,6 +375,8 @@ OBJECT_POINTER(lacon::Keyboard)
 %ignore lacon::Layer::discard;
 %ignore lacon::Layer::text;
 %ignore lacon::Layer::image;
+// Raw point arrays are not exposed without a Python sequence adapter.
+%ignore lacon::Layer::polyline;
 %include "draw/draw.hpp"
 %include "widgets/table.hpp"
 %include "widgets/keyboard.hpp"

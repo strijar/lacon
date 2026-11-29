@@ -265,6 +265,41 @@ static void blend_image(DrawBuffer &buffer, const Area &bounds, const DrawTask &
     }
 }
 
+static bool render_line(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept {
+    if (task.line.start.x == task.line.end.x || task.line.start.y == task.line.end.y) {
+        blend_fill(buffer, bounds, task, task.line.color, task.line.opacity);
+        return true;
+    }
+
+    return render_skew_line(buffer, bounds, task);
+}
+
+// Adapted from lv_draw_line_iterate: temporary single-segment descriptor,
+// original order and rasterizer, while the queue owns just one array task.
+
+static bool render_polyline(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept {
+    LineDescriptor line = task.polyline.style;
+
+    for (size_t i = 1; i < task.polyline.count; ++i) {
+        line.start = task.polyline.points[i - 1];
+        line.end = task.polyline.points[i];
+        if (line.start.x == line.end.x && line.start.y == line.end.y)
+            continue;
+
+        const Area area = line_area(line);
+
+        if (!area.intersects(task.clip))
+            continue;
+
+        const DrawTask segment(area, task.clip, line);
+
+        if (!render_line(buffer, bounds, segment))
+            return false;
+    }
+
+    return true;
+}
+
 bool render_software(Layer &layer) noexcept {
     if (!layer.valid())
         return false;
@@ -292,9 +327,17 @@ bool render_software(Layer &layer) noexcept {
                 break;
 
             case DrawTaskType::Line:
-                // The axis-aligned LVGL line path is a filled rectangle with exact
-                // endpoint/width bounds, computed when the line task was created.
-                blend_fill(layer.buffer_, layer.bounds_, *task, task->line.color, task->line.opacity);
+                if (!render_line(layer.buffer_, layer.bounds_, *task)) {
+                    layer.discard();
+                    return false;
+                }
+                break;
+
+            case DrawTaskType::Polyline:
+                if (!render_polyline(layer.buffer_, layer.bounds_, *task)) {
+                    layer.discard();
+                    return false;
+                }
                 break;
 
             case DrawTaskType::Image:

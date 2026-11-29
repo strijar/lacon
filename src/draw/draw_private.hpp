@@ -10,8 +10,15 @@ enum class DrawTaskType {
     Fill,
     Border,
     Line,
+    Polyline,
     Text,
     Image
+};
+
+struct PolylineDescriptor {
+    Point         *points;
+    size_t         count;
+    LineDescriptor style;
 };
 
 // Descriptor and task share a single allocation, as in lv_draw_add_task.
@@ -24,11 +31,12 @@ struct DrawTask {
     Area         clip;
 
     union {
-        FillDescriptor   fill;
-        BorderDescriptor border;
-        LineDescriptor   line;
-        TextDescriptor   text;
-        ImageDescriptor  image;
+        FillDescriptor     fill;
+        BorderDescriptor   border;
+        LineDescriptor     line;
+        PolylineDescriptor polyline;
+        TextDescriptor     text;
+        ImageDescriptor    image;
     };
 
     DrawTask(Area area, Area clip, const FillDescriptor &descriptor) noexcept
@@ -41,6 +49,15 @@ struct DrawTask {
 
     DrawTask(Area area, Area clip, const LineDescriptor &descriptor) noexcept
         : type(DrawTaskType::Line), area(area), clip(clip), line(descriptor) {
+    }
+
+    DrawTask(Area area, Area clip, const PolylineDescriptor &descriptor) noexcept
+        : type(DrawTaskType::Polyline), area(area), clip(clip), polyline(descriptor) {
+    }
+
+    ~DrawTask() noexcept {
+        if (type == DrawTaskType::Polyline)
+            delete[] polyline.points;
     }
 
     DrawTask(Area area, Area clip, const TextDescriptor &descriptor) noexcept
@@ -58,8 +75,13 @@ void blend_mask_row(DrawBuffer &buffer, const Area &bounds, int32_t x, int32_t y
 void blend_gradient_row(DrawBuffer &buffer, const Area &bounds, int32_t x, int32_t y, const uint8_t *mask, int32_t length, const Color32 *colors) noexcept;
 bool render_rounded(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept;
 
-// Exact axis-aligned raster bounds from lv_draw_sw_line.c. Caller validates
-// endpoints and positive width <= coord_max, so intermediate sums fit int32_t.
+// LVGL four-edge AA mask renderer for diagonals; one raster-width row allocation.
+
+int32_t skew_line_width(const LineDescriptor &descriptor) noexcept;
+bool    render_skew_line(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept;
+
+// Exact axial bounds and conservative diagonal bounds from lv_draw_sw_line.c.
+// Caller validates endpoints/width and the diagonal span domain first.
 
 Area line_area(const LineDescriptor &descriptor) noexcept;
 

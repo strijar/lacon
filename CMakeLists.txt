@@ -30,6 +30,7 @@ add_library(lacon STATIC
     src/draw/draw_buffer.cpp
     src/draw/draw.cpp
     src/draw/draw_sw.cpp
+    src/draw/draw_line.cpp
     src/draw/draw_rect.cpp
     src/draw/draw_gradient.cpp
     src/draw/draw_label.cpp
@@ -105,6 +106,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(lines examples/lines/main.cpp)
+    target_link_libraries(lines PRIVATE lacon_example_sdl)
+    target_compile_options(lines PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(gradient examples/gradient/main.cpp)
     target_link_libraries(gradient PRIVATE lacon_example_sdl)

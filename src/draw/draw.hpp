@@ -125,11 +125,23 @@ class Layer {
 
     bool border(const Area &area, const BorderDescriptor &descriptor) noexcept;
 
-    // Axis-aligned, solid lines only. Diagonals return false. Width 0 or equal
-    // endpoints draw nothing. LVGL excludes the greater endpoint and biases even
-    // widths toward the negative perpendicular direction. No rounded caps.
+    // Solid lines at any angle, LVGL coverage AA for diagonals. Width 0 or equal
+    // endpoints draw nothing. Axis lines retain LVGL's excluded greater endpoint
+    // and even-width bias. Diagonals use perpendicular, unrounded end masks.
+    // Diagonal spans <= 65535 per axis and width <= 32767; the expanded raster
+    // bounds must fit coord_min..coord_max. No rounded caps or dash pattern.
+    // Diagonal rendering allocates one full raster-width mask row; false propagates to Display retry.
 
     bool line(const LineDescriptor &descriptor) noexcept;
+
+    // Consecutive segments, one task; points and style are copied before return.
+    // descriptor.start/end are ignored. count < 2 draws nothing; nullptr is only
+    // valid with count == 0. Same validation/coverage as individual line calls,
+    // no joins: overlapping translucent segments blend repeatedly, in order.
+    // Invalid input/allocation failure leaves the queue unchanged. Each diagonal
+    // still allocates its mask row during rendering. No borrowed array lifetime.
+
+    bool polyline(const Point *points, size_t count, const LineDescriptor &descriptor) noexcept;
 
     // One text task; glyphs are rasterized synchronously during render_software.
     // FreeType may allocate during rendering. Failure propagates to Display retry.

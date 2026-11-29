@@ -1,7 +1,7 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * src/draw/lv_draw.h, lv_draw.c, lv_draw_rect.c, lv_draw_line.c;
  * src/draw/lv_draw_image.c (native-size image task);
- * src/draw/sw/lv_draw_sw_line.c (axis-aligned bounds). */
+ * src/draw/sw/lv_draw_sw_line.c (line bounds). */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -19,6 +19,7 @@
 #include "core/math.hpp"
 
 #include <new>
+#include <cstring>
 
 namespace lacon {
 
@@ -112,24 +113,46 @@ Area line_area(const LineDescriptor &descriptor) noexcept {
         return { min(descriptor.start.x, descriptor.end.x), descriptor.start.y - half1, max(descriptor.start.x, descriptor.end.x) - 1, descriptor.start.y + half0 };
     }
 
+    if (descriptor.start.x != descriptor.end.x) {
+        const int32_t margin = skew_line_width(descriptor);
+
+        return { min(descriptor.start.x, descriptor.end.x) - margin,
+                 min(descriptor.start.y, descriptor.end.y) - margin,
+                 max(descriptor.start.x, descriptor.end.x) + margin,
+                 max(descriptor.start.y, descriptor.end.y) + margin };
+    }
+
     return { descriptor.start.x - half1, min(descriptor.start.y, descriptor.end.y), descriptor.start.x + half0, max(descriptor.start.y, descriptor.end.y) - 1 };
 }
 
-bool Layer::line(const LineDescriptor &descriptor) noexcept {
-    if (!valid() || !valid_point(descriptor.start) || !valid_point(descriptor.end) ||
+static bool checked_line_area(const LineDescriptor &descriptor, Area &area) noexcept {
+    area = {};
+
+    if (!valid_point(descriptor.start) || !valid_point(descriptor.end) ||
         descriptor.width < 0 || descriptor.width > coord_max)
         return false;
 
-    if (descriptor.start.x != descriptor.end.x && descriptor.start.y != descriptor.end.y)
-        return false;
+    if (descriptor.start.x != descriptor.end.x && descriptor.start.y != descriptor.end.y) {
+        const int64_t dx = int64_t(descriptor.end.x) - descriptor.start.x;
+        const int64_t dy = int64_t(descriptor.end.y) - descriptor.start.y;
+
+        // Bound the LVGL fixed-point mask domain; absolute placement is unrestricted.
+        if (dx < -65535 || dx > 65535 || dy < -65535 || dy > 65535 || descriptor.width > 32767)
+            return false;
+    }
 
     if (descriptor.width == 0 || descriptor.opacity <= 2 ||
         (descriptor.start.x == descriptor.end.x && descriptor.start.y == descriptor.end.y))
         return true;
 
-    const Area area = line_area(descriptor);
+    area = line_area(descriptor);
+    return valid_area(area);
+}
 
-    if (!valid_area(area))
+bool Layer::line(const LineDescriptor &descriptor) noexcept {
+    Area area;
+
+    if (!valid() || !checked_line_area(descriptor, area))
         return false;
 
     if (!area.intersects(clip_))
@@ -139,6 +162,50 @@ bool Layer::line(const LineDescriptor &descriptor) noexcept {
 
     if (!task)
         return false;
+
+    append(task);
+    return true;
+}
+
+bool Layer::polyline(const Point *points, size_t count, const LineDescriptor &descriptor) noexcept {
+    if (!valid() || (!points && count) || count > SIZE_MAX / sizeof(Point) ||
+        descriptor.width < 0 || descriptor.width > coord_max)
+        return false;
+
+    Area           area;
+    LineDescriptor segment = descriptor;
+
+    if (count && !valid_point(points[0]))
+        return false;
+
+    // Validate every segment before allocating or appending anything.
+    for (size_t i = 1; i < count; ++i) {
+        Area part;
+
+        segment.start = points[i - 1];
+        segment.end = points[i];
+        if (!checked_line_area(segment, part))
+            return false;
+
+        area = area.joined(part);
+    }
+
+    if (!area.intersects(clip_))
+        return true;
+
+    Point *copy = new (std::nothrow) Point[count];
+
+    if (!copy)
+        return false;
+
+    std::memcpy(copy, points, count * sizeof(Point));
+
+    auto *task = new (std::nothrow) DrawTask(area, clip_, PolylineDescriptor { copy, count, descriptor });
+
+    if (!task) {
+        delete[] copy;
+        return false;
+    }
 
     append(task);
     return true;

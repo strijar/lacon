@@ -42,6 +42,7 @@
 - [x] Table — реализация принята: строки/столбцы, wrap/crop/merge-right, Items и индивидуальные стили/отступы, данные ячеек, custom drawing, pointer/keyboard, set_selected_cell с показом в viewport, SDL-примеры C++/Python. RTL, encoder, анимации и редактирование ячеек не входят в блок.
 - [x] Экранная Keyboard — реализация принята: геометрия Buttonmatrix без отдельных объектов клавиш, английский lower/upper, Special/Number и User1..User4, копируемый KeyboardMap, Textarea binding с безопасным detach, pointer/keyboard, стили Items, SDL-примеры C++/Python с русской раскладкой. Popovers, autorepeat, RTL/Bidi и encoder отложены.
 - [x] Градиенты — реализация принята: осевые/линейные/радиальные/конические, stops/opacity, Pad/Repeat/Reflect, стили частей/ячеек, копируемые draw descriptors, SDL-примеры C++/Python.
+- [x] Draw: наклонные линии — реализация принята; маски/AA/коррекция толщины LVGL, clipping, opacity, SDL-примеры C++/Python; C++ polyline одной задачей и ARM-сравнение с отдельными отрезками. Пунктир и круглые окончания не входят в блок.
 - [ ] Отдельные последующие блоки: timers/animations, encoder, графические layers/group opacity. Image transforms/recolor отмечены выше.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 
