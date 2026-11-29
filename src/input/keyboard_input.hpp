@@ -30,6 +30,13 @@ class KeyboardInput {
 
     bool submit(uint32_t key, bool down) noexcept;
 
+    // Committed UTF-8 from a text-capable driver. Dispatches scalar Key events,
+    // as LVGL SDL does. Invalid input is rejected before dispatch. Stops if the
+    // original focus is deleted, removed, disabled, hidden or changed by a callback.
+    // The caller keeps the input buffer alive and unchanged through all callbacks.
+
+    bool submit_text(const char *text) noexcept;
+
   private:
     friend class Group;
     void     removed(Object &object) noexcept;

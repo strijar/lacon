@@ -34,6 +34,7 @@ enum class EventCode : uint32_t {
     Key = 17,
     Focused = 19,
     Defocused = 20,
+    Ready = 38, // Single-line Textarea confirmed with Enter; null param.
     Cancel = 39,
     ValueChanged = 35, // Widget changed through input; param is nullptr.
     User = 0x10000

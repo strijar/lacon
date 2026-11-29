@@ -1,5 +1,5 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
- * src/drivers/sdl/lv_sdl_keyboard.c (control-key mapping). */
+ * src/drivers/sdl/lv_sdl_keyboard.c (control keys and committed UTF-8 input). */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -21,36 +21,47 @@ namespace {
 uint32_t translate(SDL_Keycode symbol, uint16_t modifiers) noexcept {
     switch (symbol) {
         case SDLK_RIGHT:
-        case SDLK_KP_PLUS:
             return uint32_t(Key::Right);
+
         case SDLK_LEFT:
-        case SDLK_KP_MINUS:
             return uint32_t(Key::Left);
+
         case SDLK_UP:
             return uint32_t(Key::Up);
+
         case SDLK_DOWN:
             return uint32_t(Key::Down);
+
         case SDLK_RETURN:
         case SDLK_KP_ENTER:
             return uint32_t(Key::Enter);
+
         case SDLK_ESCAPE:
             return uint32_t(Key::Escape);
+
         case SDLK_TAB:
             return uint32_t(modifiers & KMOD_SHIFT ? Key::Previous : Key::Next);
+
         case SDLK_PAGEDOWN:
             return uint32_t(Key::Next);
+
         case SDLK_PAGEUP:
             return uint32_t(Key::Previous);
+
         case SDLK_HOME:
             return uint32_t(Key::Home);
+
         case SDLK_END:
             return uint32_t(Key::End);
+
         case SDLK_DELETE:
             return uint32_t(Key::Delete);
+
         case SDLK_BACKSPACE:
             return uint32_t(Key::Backspace);
+
         default:
-            return symbol >= 32 && symbol < 127 ? uint32_t(symbol) : 0;
+            return 0; // Printable characters arrive only through SDL_TEXTINPUT.
     }
 }
 
@@ -59,6 +70,11 @@ void SdlKeyboardInput::handle_event(const SDL_Event &event) noexcept {
     if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
         cancel();
         last_key_ = 0;
+        return;
+    }
+
+    if (event.type == SDL_TEXTINPUT) {
+        submit_text(event.text.text);
         return;
     }
 

@@ -3,13 +3,9 @@
 #define LACON_DRAW_LABEL_PRIVATE_HPP
 
 #include "draw.hpp"
-#include <cstddef>
+#include "core/text_private.hpp"
 
 namespace lacon {
-
-// Advances at least one byte for malformed input, like lv_text_utf8_next.
-
-uint32_t text_next(const char *text, std::size_t &offset) noexcept;
 
 struct TextLine {
     std::size_t length = 0; // Includes newline or skipped wrap spaces.

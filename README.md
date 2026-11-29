@@ -950,3 +950,60 @@ PYTHONPATH="$lacon_build_dir/python" python3 examples/python/dropdown.py /path/t
 C++ показывает выход списка за пределы маленького контейнера, scrolling,
 открытие вверх и программный выбор; Python — тот же публичный API и callback.
 Выход — закрытие окна или Ctrl+Q; Escape отменяет выбор.
+
+## Textarea и SDL text input
+
+`Textarea` — однострочный редактор UTF-8 по логике LVGL `lv_textarea.c`, позиции
+символов из `lv_label.c`, UTF-8 из `lv_text.c`. Использует имеющиеся FreeType/text
+tasks напрямую; отдельного внутреннего Label для одной строки нет. Декодер,
+ранее находившийся в draw_label.cpp, вынесен без изменения поведения renderer
+в core/text.cpp; строгая проверка скаляров применяется только на границе редактирования
+и текстового ввода. Ядро остаётся нешаблонным и без STL/исключений.
+
+- `set_text()`, `add_text()`, `delete_char()` (Backspace), `delete_char_forward()`
+  (Delete); `text()`, `length()`, `cursor_position()`, `set_cursor_position()`.
+- Позиции считаются в Unicode-скалярах, не байтах или grapheme clusters.
+  Позиция за концом, включая UINT32_MAX, ограничивается длиной текста.
+- CR/LF отбрасываются. Невалидный UTF-8, управляющие C0/C1 и DEL в строковом API
+  отклоняются без изменения текста/курсора. Источник может быть подстрокой text().
+- Изменения, в том числе программные, отправляют ValueChanged с nullptr, как в LVGL.
+  Нет события при неизменном тексте. Обработчик может вложенно редактировать поле
+  или удалить его/предка. Результат false означает ошибку до изменения либо
+  уничтожение в callback; это не обещание отката уже отправленного изменения.
+- Стрелки Left/Right, Home/End, Backspace/Delete управляют курсором/текстом.
+  Enter отправляет Ready с nullptr. Tab/Shift+Tab и Escape остаются у Group/keypad.
+  Нажатие мышью устанавливает ближайшую позицию курсора.
+
+Размеры задаются обычным Object API. Main задаёт padding, рамку, фон, TextFont,
+TextColor, TextOpacity и неотрицательный TextLetterSpace. Текст выравнивается влево,
+не переносится. Cursor задаёт Width (минимум 1), фон/границу и opacity тонкого курсора.
+Курсор виден у Focused, кроме Disabled. При выходе вправо текст смещается по правилу
+LVGL с резервом высоты шрифта; расчёт при рисовании учитывает текущие размеры/стили.
+Это внутреннее смещение текста, без Scroll событий и полосы прокрутки Object.
+Шрифт заимствован; Python удерживает его существующим resource guard.
+
+SDL_TEXTINPUT передаёт законченный текст через `KeyboardInput::submit_text()` в
+Key-события с Unicode-скалярами. SDL_KEYDOWN больше не дублирует печатный ASCII.
+Драйвер оборудования может подавать управляющие клавиши через submit(), а текст —
+через submit_text(); буфер пакета остаётся живым/неизменным на время callbacks.
+Пакет сначала проверяется, затем обработка останавливается при удалении/смене/
+отключении фокуса: остаток не попадает в другое поле. Один пакет может вызвать
+несколько ValueChanged; аллокация отдельного символа при отказе не меняет поле.
+Slider/Switch понимают текстовые +/- вместо прежнего отображения SDL keypad +/-
+в стрелки. SdlEventLoop фильтрует ID окна, включает text input при необходимости
+и восстанавливает выключенное состояние при уничтожении. SDL_TEXTEDITING игнорируется:
+поддержан только committed text, без отображения IME preedit.
+
+Нет многострочного режима, выделения, clipboard, password/placeholder, max-length/
+accepted-chars фильтров, blink/таймеров, RTL, shaping или экранной Keyboard.
+
+```sh
+cmake --build "$lacon_build_dir" -j2
+"$lacon_build_dir/textarea" /path/to/font.ttf
+PYTHONPATH="$lacon_build_dir/python" python3 examples/python/textarea.py /path/to/font.ttf
+```
+
+Нужны прежние SDL/Python опции CMake. Оба примера используют общий SDL-модуль,
+показывают короткую/длинную строку, курсор и ValueChanged/Ready. C++ также показывает
+Disabled и программный сброс. Добавьте `--frames 30` для ограниченного прогона;
+обычно окно работает до закрытия/Ctrl+Q.

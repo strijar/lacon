@@ -26,9 +26,17 @@ SdlEventLoop::SdlEventLoop(SdlWindow &window, SdlPointerInput *input, SdlKeyboar
     : window_(window), input_(input), keyboard_(keyboard) {
     if (!active_ && window.valid() && !window.closed() && (!input || input->valid()) && (!keyboard || keyboard->valid()))
         active_ = this;
+
+    if (valid() && keyboard_ && !SDL_IsTextInputActive()) {
+        SDL_StartTextInput();
+        started_text_input_ = true;
+    }
 }
 
 SdlEventLoop::~SdlEventLoop() noexcept {
+    if (started_text_input_)
+        SDL_StopTextInput();
+
     if (active_ == this)
         active_ = nullptr;
 }
@@ -56,6 +64,10 @@ bool SdlEventLoop::poll() noexcept {
             case SDL_KEYUP:
             case SDL_KEYDOWN:
                 belongs = event.key.windowID == window_id;
+                break;
+
+            case SDL_TEXTINPUT:
+                belongs = event.text.windowID == window_id;
                 break;
 
             case SDL_MOUSEBUTTONDOWN:

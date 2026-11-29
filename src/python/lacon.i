@@ -7,6 +7,7 @@
 %feature("director") lacon::Slider;
 %feature("director") lacon::Switch;
 %feature("director") lacon::Dropdown;
+%feature("director") lacon::Textarea;
 %{
 #include <new>
 #include "core/object.hpp"
@@ -18,6 +19,7 @@
 #include "widgets/slider.hpp"
 #include "widgets/switch.hpp"
 #include "widgets/dropdown.hpp"
+#include "widgets/textarea.hpp"
 #include "draw/png.hpp"
 #include "display/display.hpp"
 #include "python/binding.hpp"
@@ -76,6 +78,12 @@
     if ($error) return false;
 }
 %feature("director:except") lacon::Label::on_draw {
+    if ($error) return false;
+}
+%feature("director:except") lacon::Textarea::on_event {
+    if ($error) event.stop();
+}
+%feature("director:except") lacon::Textarea::on_draw {
     if ($error) return false;
 }
 %feature("director:except") lacon::Dropdown::on_event {
@@ -139,6 +147,7 @@ void lacon::_python_forget_director(const lacon::Object *object) noexcept {
 %exception lacon::Object::~Object() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Button::~Button() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Label::~Label() { lacon::_python_forget_director(arg1); $action }
+%exception lacon::Textarea::~Textarea() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Dropdown::~Dropdown() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Switch::~Switch() { lacon::_python_forget_director(arg1); $action }
 %exception lacon::Slider::~Slider() { lacon::_python_forget_director(arg1); $action }
@@ -197,6 +206,7 @@ OBJECT_POINTER(lacon::Image)
 OBJECT_POINTER(lacon::Slider)
 OBJECT_POINTER(lacon::Switch)
 OBJECT_POINTER(lacon::Dropdown)
+OBJECT_POINTER(lacon::Textarea)
 %typemap(in) lacon::Object & (PyObject *object_proxy) {
     object_proxy = $input;
     void *pointer = nullptr;
@@ -220,6 +230,7 @@ OBJECT_POINTER(lacon::Dropdown)
 %feature("nodirector") lacon::Slider::focusable;
 %feature("nodirector") lacon::Switch::focusable;
 %feature("nodirector") lacon::Dropdown::focusable;
+%feature("nodirector") lacon::Textarea::focusable;
 %ignore lacon::Object::draw_part;
 %ignore lacon::Switch::extra_draw_size;
 %ignore lacon::Switch::press_locked;
@@ -293,6 +304,7 @@ OBJECT_POINTER(lacon::Dropdown)
 %include "widgets/slider.hpp"
 %include "widgets/switch.hpp"
 %include "widgets/dropdown.hpp"
+%include "widgets/textarea.hpp"
 // A callback-scoped Layer supports primitives whose tasks own all their data.
 // Text/image tasks borrow resources beyond on_draw, so are not exposed here.
 %ignore lacon::TextDescriptor;

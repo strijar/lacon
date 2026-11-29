@@ -120,6 +120,7 @@ _draw_queries = frozenset((
     'size', 'width', 'height', 'area', 'content_width', 'content_height', 'ignore_layout',
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
     'focusable', 'wrap', 'frozen', 'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
+    'length', 'cursor_position',
     'options', 'option_count', 'selected', 'selected_text', 'is_open',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
     'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
@@ -284,6 +285,7 @@ def _resource_setter(original):
 
 Label.set_font = _resource_setter(Label.set_font)
 Dropdown.set_font = _resource_setter(Dropdown.set_font)
+Textarea.set_font = _resource_setter(Textarea.set_font)
 Image.set_source = _resource_setter(Image.set_source)
 
 

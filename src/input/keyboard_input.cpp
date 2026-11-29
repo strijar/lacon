@@ -14,6 +14,7 @@
 #include "keyboard_input.hpp"
 #include "pointer_input.hpp"
 #include "core/object.hpp"
+#include "core/text_private.hpp"
 
 namespace lacon {
 
@@ -129,6 +130,42 @@ bool KeyboardInput::submit(uint32_t key, bool down) noexcept {
     }
     processing_ = false;
     return true;
+}
+
+bool KeyboardInput::submit_text(const char *text) noexcept {
+    if (!valid_ || processing_ || !text)
+        return false;
+
+    std::size_t byte = 0;
+    uint32_t    scalar;
+
+    while (text[byte]) {
+        if (!text_next_valid(text, byte, scalar) || scalar < 32 || (scalar >= 127 && scalar < 160))
+            return false;
+    }
+
+    if (!byte)
+        return true;
+
+    processing_ = true;
+    PointerInput::cancel_group(group_);
+
+    bool    result = group_.ensure_focus();
+    Object *target = group_.focused_;
+
+    byte = 0;
+
+    while (result && text[byte]) {
+        if (group_.focused_ != target || !Group::eligible(target)) {
+            result = false;
+            break;
+        }
+        scalar = text_next(text, byte);
+        result = target->send_event(EventCode::Key, &scalar);
+    }
+
+    processing_ = false;
+    return result;
 }
 
 } // namespace lacon

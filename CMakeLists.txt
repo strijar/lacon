@@ -20,6 +20,7 @@ add_library(lacon STATIC
     src/core/area.cpp
     src/core/color.cpp
     src/core/math.cpp
+    src/core/text.cpp
     src/core/style.cpp
     src/core/object_style.cpp
     src/core/object_draw.cpp
@@ -34,6 +35,7 @@ add_library(lacon STATIC
     src/widgets/label.cpp
     src/widgets/image.cpp
     src/widgets/dropdown.cpp
+    src/widgets/textarea.cpp
     src/widgets/switch.cpp
     src/widgets/slider.cpp
     src/widgets/button.cpp
@@ -98,6 +100,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(textarea examples/textarea/main.cpp)
+    target_link_libraries(textarea PRIVATE lacon_example_sdl)
+    target_compile_options(textarea PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(dropdown examples/dropdown/main.cpp)
     target_link_libraries(dropdown PRIVATE lacon_example_sdl)

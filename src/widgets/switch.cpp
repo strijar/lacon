@@ -73,9 +73,10 @@ void Switch::on_event(Event &event) noexcept {
         return;
     if (event.code() == EventCode::Key && (state() & State::Disabled) == State::Default) {
         const uint32_t key = event.key();
-        if (key != uint32_t(Key::Right) && key != uint32_t(Key::Up) && key != uint32_t(Key::Left) && key != uint32_t(Key::Down))
+
+        if (key != uint32_t(Key::Right) && key != uint32_t(Key::Up) && key != uint32_t(Key::Left) && key != uint32_t(Key::Down) && key != '+' && key != '-')
             return;
-        set_checked(key == uint32_t(Key::Right) || key == uint32_t(Key::Up));
+        set_checked(key == uint32_t(Key::Right) || key == uint32_t(Key::Up) || key == '+');
         send_event(EventCode::ValueChanged);
         return;
     }

@@ -27,7 +27,7 @@
 - [x] Switch — реализация принята: State::Checked, переключение при Released без scrolling, ValueChanged, Auto/Horizontal/Vertical, Main/Indicator/Knob, signed knob padding, SDL-примеры C++/Python. Анимации, RTL, encoder и темы отложены.
 - [x] Клавиатура — реализация принята: Group, KeyboardInput, SDL-драйвер, Tab/Shift+Tab, Enter/Escape, стрелки Slider/Switch, focus scrolling и обновлённые C++/Python-примеры. Encoder, long-press таймеры и text input/IME не входят в блок.
 - [x] Dropdown — реализация принята: UTF-8 options, выбор, список у корня экрана, pointer/keyboard, Enter/Escape, ValueChanged, SDL-примеры C++/Python. Анимации, RTL, encoder и custom symbols не входят в блок.
-- [ ] Textarea + SDL text input — сначала одна строка: UTF-8, курсор, вставка/удаление и навигация.
+- [x] Textarea + SDL text input — реализация принята: одна строка UTF-8, курсор, вставка/удаление, Home/End, pointer positioning, ValueChanged/Ready и SDL-примеры C++/Python. Multiline, selection, password, clipboard, blink и IME preedit не входят в блок.
 - [ ] Spinbox — после Textarea, с сохранением соответствующей зависимости LVGL.
 - [ ] Table — строки/столбцы, выбор, scrolling и пользовательское рисование ячеек.
 - [ ] Экранная Keyboard — после Textarea; определить необходимую часть Buttonmatrix LVGL.

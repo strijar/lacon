@@ -43,6 +43,7 @@ class SdlEventLoop : public EventLoop {
     SdlPointerInput     *input_;
     SdlKeyboardInput    *keyboard_;
     bool                 polling_ = false;
+    bool                 started_text_input_ = false;
 };
 
 } // namespace lacon

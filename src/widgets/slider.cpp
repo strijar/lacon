@@ -218,8 +218,9 @@ void Slider::on_event(Event &event) noexcept {
 
     if (event.code() == EventCode::Key && (state() & State::Disabled) == State::Default) {
         const uint32_t key = event.key();
-        const bool     increase = key == uint32_t(Key::Right) || key == uint32_t(Key::Up);
-        if (!increase && key != uint32_t(Key::Left) && key != uint32_t(Key::Down))
+        const bool     increase = key == uint32_t(Key::Right) || key == uint32_t(Key::Up) || key == '+';
+
+        if (!increase && key != uint32_t(Key::Left) && key != uint32_t(Key::Down) && key != '-')
             return;
         if (increase && value_ < maximum_)
             set_value(value_ + 1);

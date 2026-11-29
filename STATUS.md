@@ -756,3 +756,46 @@ GUI-окно на рабочем столе не открывалось.
 Разработчик принял Dropdown и поручил зафиксировать блок. При фиксации исходники
 не менялись, повторная сборка не выполнялась. Пользовательский build/ и LVGL
 не изменены; push не выполнялся. Следующие подсистемы не начинались.
+
+## Textarea + SDL text input
+
+По поручению продолжить план после принятого Dropdown (8c3bce3) реализован только
+следующий блок — однострочная Textarea и committed text input. Spinbox не начинался.
+Источники LVGL: widgets/textarea/lv_textarea.c, widgets/label/lv_label.c,
+misc/lv_text.c, drivers/sdl/lv_sdl_keyboard.c. Сохранены вставка/удаление по символьным
+позициям, навигация, выбор позиции мышью, показ курсора при смещении текста,
+ValueChanged/Ready и разделение SDL control keys / SDL_TEXTINPUT. MIT сохранён.
+
+Созданы src/widgets/textarea.hpp/.cpp, core/text_private.hpp и core/text.cpp,
+examples/textarea/main.cpp и examples/python/textarea.py. Textarea рисует одну строку
+существующим text task напрямую, без отдельного дочернего Label. UTF-8 decoder
+перемещён из draw_label.cpp без изменения поведения renderer; editable input
+дополнительно проверяет Unicode scalars. Копирование при изменении сохраняет старый
+текст/курсор при отказе аллокации и допускает alias в собственный text().
+
+Изменены KeyboardInput, SdlKeyboardInput/SdlEventLoop, Event (Ready), draw_label/private,
+Slider/Switch (+/- теперь Unicode keys), CMakeLists, Python lacon.i/runtime.py,
+README/TODO. Пакет текста прекращается при смене/удалении/отключении фокуса;
+обработчики могут вложенно редактировать поле или уничтожать дерево. Python использует
+прежнюю генерацию, virtual overrides, resource/lifetime guards. Object не изменён.
+
+C++ обработан clang-format с конфигурацией semantic-c-cpp-spacing, затем смысловыми
+пустыми строками (установлен clang-format 17.0.2, clang-format-18 отсутствует).
+Итоговая сборка SDL+Python успешна без предупреждений; новые C++/Python примеры
+прошли SDL dummy прогоны, сохранённый кадр просмотрен. Целевые временные проверки:
+кириллица/4-byte UTF-8, byte boundaries, alias, удаление, malformed/control rejection,
+отказ аллокации без изменения состояния, Home/End, Ready, pointer cursor и resize.
+SDL_PushEvent подтвердил отсутствие двойного ASCII-ввода, UTF-8, window-ID filtering,
+keypad '+', управление Slider и включение/восстановление text input. Проверены
+обрыв пакета при смене/удалении фокуса, удаление в Ready и вложенное редактирование.
+Python подтвердил on_event/on_draw overrides, вложенный ValueChanged и invalidation
+после уничтожения. Прежние Dropdown (C++/Python), Slider и Switch прошли короткие
+SDL-прогоны после изменений общего декодера/драйвера. Проверки/кадры вне репозитория;
+GUI-окно на рабочем столе не открывалось.
+
+Ограничения: одна строка, LTR/left alignment, позиции по Unicode scalar, тонкий курсор
+без blink; нет selection, clipboard, password/placeholder, multiline, фильтров длины,
+RTL/shaping или IME preedit. Внутреннее смещение текста не посылает Object Scroll.
+Разработчик принял блок и поручил создать коммит. Текущее оформление исходников
+сохранено; при фиксации исходники не менялись, повторная сборка не выполнялась.
+build/ и LVGL не изменены; push не выполнялся. Следующие подсистемы не начинались.
