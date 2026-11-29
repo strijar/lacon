@@ -120,6 +120,7 @@ _draw_queries = frozenset((
     'size', 'width', 'height', 'area', 'content_width', 'content_height', 'ignore_layout',
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
     'focusable', 'wrap', 'frozen', 'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
+    'step', 'digit_count', 'decimal_position', 'rollover',
     'one_line', 'password_mode', 'length', 'cursor_position',
     'options', 'option_count', 'selected', 'selected_text', 'is_open',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',

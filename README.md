@@ -1034,3 +1034,51 @@ width, TextFont, TextLetterSpace и TextLineSpace учитываются при 
 Примеры Textarea обновлены: многострочный текст, password, переходы фокуса и
 навигация. Обработчик Ready не выводит исходный пароль в статусную строку.
 Остальные возможности редактора перечислены отдельными задачами в TODO.md.
+
+## Spinbox
+
+`Spinbox : Textarea` адаптирует `lvgl/src/widgets/spinbox/lv_spinbox.c`. Хранит int32,
+диапазон, формат и выбранный десятичный разряд. `set_digit_format(5, 2)` с value=-1234
+показывает `-01.234`: десятичная точка — формат, арифметика остаётся целочисленной.
+Знак показывается, если minimum < 0; ведущие нули сохраняются. Default: пять цифр,
+-99999..99999, value=0, step=1, rollover=false. Проверяйте valid() после создания:
+конструктор может не выделить текст, успешный value/range/format setter восстанавливает его.
+
+API: value/minimum/maximum, set_value, set_range, set_digit_format, digit_count,
+decimal_position, set_step/step, step_next/step_previous, increment/decrement,
+set_rollover/rollover. Допустимы 1..10 цифр; decimal_position=0 скрывает точку,
+иначе это число цифр перед точкой (меньше digit_count). Range должен помещаться
+в текущий формат; уменьшение формата ограничивает range/value и уменьшает step.
+Step — степень десяти, ограниченная форматом и величиной диапазона, минимум 1.
+Для полного int32 сначала задайте десять цифр. Перевёрнутый range, нулевой/произвольный
+step и неверный формат отклоняются. int64 промежуточные операции защищают
+INT32_MIN/MAX от переполнения.
+
+Left/Right выбирают более старший/младший разряд; Up/Down и +/- меняют значение.
+Home/End выбирают крайние доступные разряды; Enter посылает Ready. Нажатие мышью
+устанавливает курсор средствами Textarea, отпускание без scrolling выбирает разряд
+с пропуском знака/точки. Кнопки +/- в примере вызывают increment/decrement.
+Сохранено правило LVGL при пересечении нуля: -3 + 10 → 3, 3 - 10 → -3.
+Rollover срабатывает при следующем шаге из уже достигнутого конца диапазона;
+до этого значение ограничивается границей.
+
+Число, текст, формат и курсор обновляются до ValueChanged (nullptr), включая
+программные изменения числа. Смена шага/формата без изменения числа события не
+посылает. False означает неверный параметр, отказ аллокации до изменения состояния
+либо удаление в callback; после dispatch нет доступа к полям уничтоженного объекта.
+
+Свободный текст, multiline и password для Spinbox закрыты также через Textarea* и
+Python: небольшой protected virtual text_editable запрещает соответствующие setters.
+Protected set_text_silent позволяет числовому производному классу обновить текст
+без промежуточного события. Эти native hooks не экспортируются в Python.
+Стили Main/Cursor, рисование и удержание Font наследуются от Textarea.
+Encoder, свободный ввод/парсинг числа, long-press repeat и анимации пока не добавлены.
+
+```sh
+cmake --build "$lacon_build_dir" -j2
+"$lacon_build_dir/spinbox" /path/to/font.ttf
+PYTHONPATH="$lacon_build_dir/python" python3 examples/python/spinbox.py /path/to/font.ttf
+```
+
+Прежние SDL/Python опции CMake; `--frames 30` ограничивает прогон, обычно окно работает
+до закрытия/Ctrl+Q. Оба примера показывают signed decimal и unsigned range с rollover.

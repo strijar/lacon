@@ -71,8 +71,17 @@ class Textarea : public Object {
     void on_event(Event &event) noexcept override;
     bool on_draw(Layer &layer) const noexcept override;
 
+  protected:
+    // Numeric derivatives own their text; public editing/mode setters reject changes.
+
+    virtual bool text_editable() const noexcept {
+        return true;
+    }
+
+    bool set_text_silent(const char *text) noexcept;
+
   private:
-    bool        replace(uint32_t first, uint32_t last, const char *insert) noexcept;
+    bool        replace(uint32_t first, uint32_t last, const char *insert, bool notify = true) noexcept;
     std::size_t byte_position(uint32_t position) const noexcept;
     bool        descriptor(TextDescriptor &d) const noexcept;
     bool        geometry(TextDescriptor &d, Area &content, Point &cursor, Point &offset) const noexcept;

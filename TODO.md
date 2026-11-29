@@ -38,7 +38,7 @@
 - [ ] Textarea: IME preedit/composition и позиционирование системного окна ввода.
 - [ ] Textarea: RTL/Bidi, shaping и перемещение по grapheme clusters.
 - [ ] Textarea: ручная прокрутка собственного текста мышью/колесом и scrollbar.
-- [ ] Spinbox — после Textarea, с сохранением соответствующей зависимости LVGL.
+- [x] Spinbox — реализация принята: наследование Textarea, int32 value/range, 1..10 цифр и decimal point, шаг разряда, rollover/zero crossing LVGL, pointer/keyboard, SDL-примеры C++/Python. Encoder и свободный ввод числовой строки отложены.
 - [ ] Table — строки/столбцы, выбор, scrolling и пользовательское рисование ячеек.
 - [ ] Экранная Keyboard — после Textarea; определить необходимую часть Buttonmatrix LVGL.
 - [ ] Отдельные последующие блоки: timers/animations, encoder, графические layers/group opacity и gradients. Image transforms/recolor отмечены выше.

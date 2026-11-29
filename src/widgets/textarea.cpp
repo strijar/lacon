@@ -44,6 +44,9 @@ bool Textarea::set_font(const Font &font) noexcept {
 }
 
 bool Textarea::set_one_line(bool enabled) noexcept {
+    if (!text_editable())
+        return false;
+
     if (enabled == one_line_)
         return true;
 
@@ -58,6 +61,9 @@ bool Textarea::set_one_line(bool enabled) noexcept {
 }
 
 bool Textarea::set_password_mode(bool enabled) noexcept {
+    if (!text_editable())
+        return false;
+
     if (enabled == password_)
         return true;
 
@@ -101,7 +107,7 @@ std::size_t Textarea::byte_position(uint32_t position) const noexcept {
     return byte;
 }
 
-bool Textarea::replace(uint32_t first, uint32_t last, const char *insert) noexcept {
+bool Textarea::replace(uint32_t first, uint32_t last, const char *insert, bool notify) noexcept {
     if (!insert)
         insert = "";
 
@@ -194,22 +200,38 @@ bool Textarea::replace(uint32_t first, uint32_t last, const char *insert) noexce
     preferred_x_ = -1;
     cursor_ = first + added_chars;
     invalidate();
-    return !changed || send_event(EventCode::ValueChanged);
+    return !notify || !changed || send_event(EventCode::ValueChanged);
+}
+
+bool Textarea::set_text_silent(const char *value) noexcept {
+    return replace(0, length_, value, false);
 }
 
 bool Textarea::set_text(const char *value) noexcept {
+    if (!text_editable())
+        return false;
+
     return replace(0, length_, value);
 }
 
 bool Textarea::add_text(const char *value) noexcept {
+    if (!text_editable())
+        return false;
+
     return replace(cursor_, cursor_, value);
 }
 
 bool Textarea::delete_char() noexcept {
+    if (!text_editable())
+        return false;
+
     return !cursor_ || replace(cursor_ - 1, cursor_, "");
 }
 
 bool Textarea::delete_char_forward() noexcept {
+    if (!text_editable())
+        return false;
+
     return cursor_ == length_ || replace(cursor_, cursor_ + 1, "");
 }
 

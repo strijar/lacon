@@ -840,3 +840,34 @@ Python подтвердил новые getters/setters, вложенное ре�
 Разработчик принял multiline/password и поручил создать коммит. Текущее оформление
 примера сохранено. При фиксации исходники не менялись, повторная сборка не выполнялась.
 build/ и LVGL не изменены; push не выполнялся. Следующие подсистемы не начинались.
+
+## Spinbox
+
+По поручению разработчика после принятой Textarea multiline/password (d578d30)
+реализован Spinbox на основе widgets/spinbox/lv_spinbox.c подключённой LVGL.
+Сохранены наследование Textarea, leading zeros/sign/decimal point, выбор разряда,
+range saturation, rollover и особое пересечение нуля. Промежуточная int64 арифметика
+позволяет корректно обрабатывать INT32_MIN/MAX; MIT/provenance сохранены.
+
+Добавлены src/widgets/spinbox.hpp/.cpp, examples/spinbox/main.cpp и
+examples/python/spinbox.py. Изменены Textarea (protected silent update и запрет
+редактирования для числового производного класса), CMakeLists.txt, Python lacon.i/
+runtime.py, README/TODO/STATUS. Формат/число/текст/курсор согласованы до ValueChanged;
+ошибка аллокации сохраняет прежнее состояние, callbacks могут удалять дерево.
+Python использует прежние font/lifetime guards и header generation; native hooks закрыты.
+Свободный текст, multiline/password через базовый интерфейс отклоняются. Encoder,
+числовой parser и long-press timers не добавлены; остальные подсистемы не начинались.
+
+C++ оформлен clang-format с конфигурацией semantic-c-cpp-spacing, затем выполнен
+проход смысловых пустых строк. Итоговая SDL+Python сборка успешна без предупреждений.
+Новые C++/Python примеры и прежние Textarea прошли SDL dummy прогоны; сохранённый
+кадр просмотрен. Целевые временные проверки подтвердили формат/ведущие нули,
+валидность range/step, zero crossing, rollover, INT32_MIN/MAX, сужение формата,
+вырожденный range, выбор разряда мышью, Key, запрет base editing, отказ аллокации
+без потери состояния и восстановление неудачного конструктора. Native и Python
+проверили удаление в ValueChanged, включая вложенное изменение числа в Python.
+Проверки/кадры вне репозитория; GUI-окно на рабочем столе не открывалось.
+
+Разработчик принял Spinbox и поручил создать коммит. При фиксации исходники
+не менялись, повторная сборка не выполнялась. build/ и LVGL не изменены;
+push не выполнялся. Следующие подсистемы не начинались.
