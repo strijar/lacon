@@ -26,6 +26,12 @@
 - [x] Slider — реализация принята: одно значение, int32 range/reverse, Auto/Horizontal/Vertical, Main/Indicator/Knob, pointer capture/scroll chain, ValueChanged и SDL-примеры C++/Python. Range с двумя ручками, Symmetrical, RTL и encoder отложены.
 - [x] Switch — реализация принята: State::Checked, переключение при Released без scrolling, ValueChanged, Auto/Horizontal/Vertical, Main/Indicator/Knob, signed knob padding, SDL-примеры C++/Python. Анимации, RTL, encoder и темы отложены.
 - [x] Клавиатура — реализация принята: Group, KeyboardInput, SDL-драйвер, Tab/Shift+Tab, Enter/Escape, стрелки Slider/Switch, focus scrolling и обновлённые C++/Python-примеры. Encoder, long-press таймеры и text input/IME не входят в блок.
+- [x] Dropdown — реализация принята: UTF-8 options, выбор, список у корня экрана, pointer/keyboard, Enter/Escape, ValueChanged, SDL-примеры C++/Python. Анимации, RTL, encoder и custom symbols не входят в блок.
+- [ ] Textarea + SDL text input — сначала одна строка: UTF-8, курсор, вставка/удаление и навигация.
+- [ ] Spinbox — после Textarea, с сохранением соответствующей зависимости LVGL.
+- [ ] Table — строки/столбцы, выбор, scrolling и пользовательское рисование ячеек.
+- [ ] Экранная Keyboard — после Textarea; определить необходимую часть Buttonmatrix LVGL.
+- [ ] Отдельные последующие блоки: timers/animations, encoder, графические layers/group opacity и gradients. Image transforms/recolor отмечены выше.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 
 ## Первое задание (только после явного разрешения)

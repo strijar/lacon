@@ -120,6 +120,7 @@ _draw_queries = frozenset((
     'size', 'width', 'height', 'area', 'content_width', 'content_height', 'ignore_layout',
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
     'focusable', 'wrap', 'frozen', 'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
+    'options', 'option_count', 'selected', 'selected_text', 'is_open',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
     'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
     'bounds', 'clip', 'fill', 'border', 'line', 'has_tasks'))
@@ -161,6 +162,8 @@ for _class in _object_classes:
     _class.__init__ = _tree_constructor(_class.__init__)
 for _name in ('parent', 'first_child', 'last_child', 'next_sibling', 'previous_sibling'):
     setattr(Object, _name, _tree_result(getattr(Object, _name)))
+
+Dropdown.list = _tree_result(Dropdown.list)
 
 
 def _borrow(resource, borrower):
@@ -280,6 +283,7 @@ def _resource_setter(original):
 
 
 Label.set_font = _resource_setter(Label.set_font)
+Dropdown.set_font = _resource_setter(Dropdown.set_font)
 Image.set_source = _resource_setter(Image.set_source)
 
 
