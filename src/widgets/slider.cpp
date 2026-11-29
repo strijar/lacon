@@ -108,45 +108,6 @@ bool Slider::track_area(Area &track) const noexcept {
     return true;
 }
 
-bool Slider::draw_part(Layer &layer, const Area &bounds, Part part) const noexcept {
-    if (bounds.empty())
-        return true;
-
-    FillDescriptor   fill;
-    BorderDescriptor border;
-    const uint8_t    opacity = draw_opacity();
-
-    fill.color = style_value(StyleProperty::BgColor, part).color;
-    fill.opacity = uint8_t(clamp(style_value(StyleProperty::BgOpacity, part).number, 0, 255));
-    fill.radius = style_value(StyleProperty::Radius, part).number;
-    border.color = style_value(StyleProperty::BorderColor, part).color;
-    border.width = style_value(StyleProperty::BorderWidth, part).number;
-    border.radius = fill.radius;
-    border.opacity = uint8_t(clamp(style_value(StyleProperty::BorderOpacity, part).number, 0, 255));
-    const int32_t sides = style_value(StyleProperty::BorderSide, part).number;
-
-    if (sides < 0 || (unsigned(sides) & ~15U))
-        return false;
-
-    border.sides = BorderSide(sides);
-
-    if (opacity < 253) {
-        fill.opacity = uint8_t((uint32_t(fill.opacity) * opacity) >> 8);
-        border.opacity = uint8_t((uint32_t(border.opacity) * opacity) >> 8);
-    }
-
-    Area background = bounds;
-
-    if (fill.radius && border.width > 1 && border.opacity >= 253) {
-        background.x1 += (sides & unsigned(BorderSide::Left)) ? 1 : 0;
-        background.x2 -= (sides & unsigned(BorderSide::Right)) ? 1 : 0;
-        background.y1 += (sides & unsigned(BorderSide::Top)) ? 1 : 0;
-        background.y2 -= (sides & unsigned(BorderSide::Bottom)) ? 1 : 0;
-    }
-
-    return (background.empty() || layer.fill(background, fill)) && layer.border(bounds, border);
-}
-
 bool Slider::on_draw(Layer &layer) const noexcept {
     if (!Object::on_draw(layer))
         return false;

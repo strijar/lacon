@@ -24,7 +24,7 @@
 - [x] Scrolling: bounded container offsets, drag/SDL wheel, ancestor selection, scroll events, auto scrollbars, C++/Python SDL-примеры — реализация принята. Inertia/elastic/snap, RTL, scroll-to-view и прокрутка собственного рисунка виджета отложены.
 - [x] Draw: скруглённые прямоугольники и границы — реализация принята; AA4 LVGL, стороны/opacity/BorderPost, учёт границы в content geometry, SDL-примеры C++/Python. ClipCorner, тени и градиенты не входят в блок.
 - [x] Slider — реализация принята: одно значение, int32 range/reverse, Auto/Horizontal/Vertical, Main/Indicator/Knob, pointer capture/scroll chain, ValueChanged и SDL-примеры C++/Python. Range с двумя ручками, Symmetrical, RTL и клавиатура/encoder отложены.
-- [ ] Switch — после Slider.
+- [x] Switch — реализация принята: State::Checked, переключение при Released без scrolling, ValueChanged, Auto/Horizontal/Vertical, Main/Indicator/Knob, signed knob padding, SDL-примеры C++/Python. Анимации, RTL, клавиатура/encoder и темы отложены.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 
 ## Первое задание (только после явного разрешения)

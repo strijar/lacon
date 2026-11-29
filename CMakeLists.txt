@@ -31,6 +31,7 @@ add_library(lacon STATIC
     src/font/font.cpp
     src/widgets/label.cpp
     src/widgets/image.cpp
+    src/widgets/switch.cpp
     src/widgets/slider.cpp
     src/widgets/button.cpp
     src/input/pointer_input.cpp
@@ -93,6 +94,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(switch_example examples/switch/main.cpp)
+    target_link_libraries(switch_example PRIVATE lacon_example_sdl)
+    target_compile_options(switch_example PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(slider examples/slider/main.cpp)
     target_link_libraries(slider PRIVATE lacon_example_sdl)

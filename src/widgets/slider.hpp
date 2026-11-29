@@ -72,7 +72,6 @@ class Slider : public Object {
   private:
     bool horizontal() const noexcept;
     bool track_area(Area &track) const noexcept;
-    bool draw_part(Layer &layer, const Area &bounds, Part part) const noexcept;
     void update_value(Point point) noexcept; // May destroy this; no access after callback.
 
     int32_t           minimum_ = 0;

@@ -119,7 +119,7 @@ _draw_queries = frozenset((
     'position', 'absolute_position', 'local_to_absolute', 'absolute_to_local',
     'size', 'width', 'height', 'area', 'content_width', 'content_height', 'ignore_layout',
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
-    'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
+    'checked', 'draw_bounds', 'minimum', 'maximum', 'value', 'reversed', 'orientation', 'dragging',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
     'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
     'bounds', 'clip', 'fill', 'border', 'line', 'has_tasks'))

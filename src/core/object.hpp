@@ -294,6 +294,10 @@ class Object {
     virtual bool on_draw(Layer &layer) const noexcept;
 
   protected:
+    // Enqueue a styled rectangle part (background and border, ignoring BorderPost).
+
+    bool draw_part(Layer &layer, const Area &bounds, Part part) const noexcept;
+
     // Native widget hooks, following LVGL ext_draw_size, PRESS_LOCK and scroll chain.
     // Pure queries: no events, mutation or deletion. Children still clip to area().
 

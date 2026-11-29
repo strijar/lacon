@@ -750,3 +750,56 @@ C++ показывает горизонтальный, обратный и ве�
 и переключатель Disabled. Python показывает native Slider с Python callback.
 Оба используют общий SDL-модуль, работают до закрытия/Escape; `--frames 30`
 ограничивает прогон.
+
+
+## Switch
+
+`Switch` адаптирует `widgets/switch/lv_switch.c` и checkable-переход при Released
+из `core/lv_obj.c` LVGL. Значение хранится только в `State::Checked`:
+`checked()` читает этот бит, `set_checked(bool)` меняет его, сохраняя остальные
+состояния. Программное изменение, включая прямой set_state, не отправляет
+ValueChanged. Конструктор не выделяет память, начальное состояние — OFF.
+Геометрию и стили задаёт приложение.
+
+```cpp
+sw->set_checked(true);
+sw->add_event_handler<&Window::on_changed>(EventCode::ValueChanged, this);
+```
+
+При отпускании после нажатия без scrolling Switch снимает Pressed, меняет Checked
+и отправляет ValueChanged с nullptr param **до прикладных Released callbacks**.
+Отмена/PressLost, Disabled и scrolling не переключают значение. Нажатие удерживается
+при выходе за границы, как PRESS_LOCK в LVGL; отпускание снаружи тоже переключает.
+ValueChanged допускает удаление источника или родителя, включая вложенные события.
+После базового on_event производный обработчик проверяет Event::stopped(), прежде
+чем обращаться к членам. Для изменения из кода используйте set_checked, а не
+синтетические события ввода: Released ожидает PointerInput в param.
+
+`SwitchOrientation::Auto` выбирает горизонталь при width >= height; также доступны
+Horizontal и Vertical. В LTR горизонтальная ручка OFF находится слева, ON — справа;
+вертикальная OFF снизу, ON сверху. Анимации нет.
+
+Main — фон, Indicator — вся content-область с учётом Main border+padding,
+Knob — ручка размером с поперечную сторону объекта. Индикатор рисуется в обоих
+состояниях: приложение задаёт BgOpacity/цвет через Checked-селектор, как тема LVGL.
+Положительный Knob padding расширяет ручку, отрицательный уменьшает её; значения
+допустимы в обычном диапазоне координат. Чрезмерное уменьшение даёт пустую ручку.
+Поддерживаются имеющиеся BgColor/BgOpacity/Radius и Border*, состояния Pressed,
+Checked и Disabled. BorderPost относится к Main; границы частей рисуются сразу.
+
+Switch использует существующие ext_draw_size/press lock и обычный scroll chain:
+жест прокрутки передаётся подходящему родителю. Старую область ручки инвалидирует
+деструктор; дочернее владение не изменено. Общий защищённый Object::draw_part
+используется Slider и Switch без изменения алгоритма рисования частей.
+В Python экспортируются обычный API и on_event/on_draw; native hooks закрыты.
+Нет RTL, анимаций, тем, клавиатуры/encoder, radio groups и отдельного механизма
+checkable для всех Object. Остальные ограничения Draw сохраняются.
+
+```sh
+"$lacon_build_dir/switch_example" /path/to/font.ttf
+PYTHONPATH="$lacon_build_dir/python" python3 examples/python/switch.py /path/to/font.ttf
+```
+
+Пример C++ показывает обе ориентации, Disabled, счётчик ValueChanged и программное
+переключение без события. Python — Checked-стили и callback. Окно работает до
+закрытия/Escape; `--frames 30` ограничивает прогон.
