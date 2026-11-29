@@ -1368,3 +1368,10 @@ PYTHONPATH="$lacon_build_dir/python" python3 examples/python/lines.py /path/to/f
 порядок концов, clipping и переключение opacity кнопкой (мышь или Enter).
 `--frames` ограничивает запуск. Python использует существующий LineDescriptor
 через on_draw; отдельных Python-обёрток для новых функций не потребовалось.
+
+## Дополнительные прикладные виджеты
+
+Опциональная цель `lacon_extra` содержит `lacon::Spectrum` из Brass: спектр из
+массива dB, заполнение, peak hold/decay и сдвиг истории пиков. Исходники находятся
+в `extra/widgets`, а анимированный SDL-пример — в `extra/examples/spectrum`.
+Подключение, лицензия и запуск описаны в [extra/README.md](extra/README.md).

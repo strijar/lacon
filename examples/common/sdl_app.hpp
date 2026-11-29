@@ -25,9 +25,11 @@ struct SdlOptions {
 bool parse_sdl_options(int argc, char **argv, SdlOptions &options) noexcept;
 
 // Borrows the ready scene. Owns only example output/input resources on the stack.
-// Returns 0 on close/frame limit, 1 on initialization/refresh/present failure.
+// Optional update runs before refresh with SDL milliseconds; false reports failure.
+// Context is borrowed for the duration of run_sdl; callback must not delete root.
+// Returns 0 on close/frame limit, 1 on initialization/update/refresh/present failure.
 
-int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t height, unsigned frame_limit = 0) noexcept;
+int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t height, unsigned frame_limit = 0, bool (*update)(void *, uint32_t) = nullptr, void *context = nullptr) noexcept;
 
 } // namespace examples
 #endif

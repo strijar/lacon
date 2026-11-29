@@ -57,6 +57,14 @@ target_compile_options(lacon INTERFACE
     -fno-rtti)
 target_compile_options(lacon PRIVATE -Wall -Wextra -Wpedantic)
 
+option(LACON_BUILD_EXTRA "Build application widgets in extra/" OFF)
+if(LACON_BUILD_EXTRA)
+    add_library(lacon_extra STATIC extra/widgets/spectrum.cpp)
+    target_include_directories(lacon_extra PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/extra")
+    target_link_libraries(lacon_extra PUBLIC lacon)
+    target_compile_options(lacon_extra PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 add_executable(object_tree examples/object_tree/main.cpp)
 target_link_libraries(object_tree PRIVATE lacon)
 target_compile_options(object_tree PRIVATE -Wall -Wextra -Wpedantic)
@@ -106,6 +114,12 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    if(LACON_BUILD_EXTRA)
+        add_executable(spectrum extra/examples/spectrum/main.cpp)
+        target_link_libraries(spectrum PRIVATE lacon_extra lacon_example_sdl)
+        target_compile_options(spectrum PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 
     add_executable(lines examples/lines/main.cpp)
     target_link_libraries(lines PRIVATE lacon_example_sdl)

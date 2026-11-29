@@ -49,7 +49,7 @@ bool parse_sdl_options(int argc, char **argv, SdlOptions &options) noexcept {
     return false;
 }
 
-int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t height, unsigned frame_limit) noexcept {
+int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t height, unsigned frame_limit, bool (*update)(void *, uint32_t), void *context) noexcept {
     using namespace lacon;
 
     DrawBuffer buffer;
@@ -78,6 +78,11 @@ int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t hei
     unsigned frames = 0;
 
     while (events.poll()) {
+        if (update && !update(context, SDL_GetTicks())) {
+            std::fprintf(stderr, "Cannot update example scene\n");
+            return 1;
+        }
+
         if (!display.refresh() || !window.present()) {
             std::fprintf(stderr, "Cannot refresh SDL example: %s\n", SDL_GetError());
             return 1;
