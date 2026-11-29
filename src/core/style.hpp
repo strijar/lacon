@@ -315,6 +315,7 @@ enum class BlendMode : uint8_t {
 };
 
 class Object;
+class Gradient;
 
 // One compact allocation: values followed by byte-sized property IDs.
 // Shared Style must outlive attached Objects; it cannot be copied or moved.
@@ -338,6 +339,12 @@ class Style {
     bool set(StyleProperty property, int32_t value) noexcept;
     bool set(StyleProperty property, Color value) noexcept;
     bool set(StyleProperty property, const void *value) noexcept;
+
+    // Borrowed descriptor; keep it alive until replacement/reset/destruction.
+    bool set_gradient(const Gradient *gradient) noexcept {
+        return set(StyleProperty::BgGradient, gradient);
+    }
+
     bool remove(StyleProperty property) noexcept;
     void reset() noexcept;
 

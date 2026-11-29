@@ -342,6 +342,7 @@ OBJECT_POINTER(lacon::Keyboard)
 %rename(None_) lacon::GradientDirection::None;
 %rename(None_) lacon::TextDecoration::None;
 %include "core/style.hpp"
+%include "core/gradient.hpp"
 %include "core/event.hpp"
 // Parser-only substitute for ignored C++17 template<auto> adapters in SWIG 4.1.
 #define auto int
@@ -363,6 +364,7 @@ OBJECT_POINTER(lacon::Keyboard)
 %include "widgets/spinbox.hpp"
 // A callback-scoped Layer supports primitives whose tasks own all their data.
 // Text/image tasks borrow resources beyond on_draw, so are not exposed here.
+%ignore lacon::FillDescriptor::gradient; // Use copying set_gradient/get_gradient.
 %ignore lacon::TextDescriptor;
 %ignore lacon::ImageDescriptor;
 %ignore lacon::measure_text;

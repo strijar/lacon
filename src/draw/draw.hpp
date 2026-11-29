@@ -4,15 +4,24 @@
 #define LACON_DRAW_DRAW_HPP
 
 #include "draw_buffer.hpp"
-#include "core/style.hpp"
+#include "core/gradient.hpp"
 #include "font/font.hpp"
 
 namespace lacon {
 
 struct FillDescriptor {
-    Color   color;
-    uint8_t opacity = 255;
-    int32_t radius = 0; // Clamped to half the shortest side, LVGL AA4 corners.
+    Color    color;
+    uint8_t  opacity = 255;
+    int32_t  radius = 0;  // Clamped to half the shortest side, LVGL AA4 corners.
+    Gradient gradient {}; // Copied into the task, including all stops.
+
+    void set_gradient(const Gradient &value) noexcept {
+        gradient = value;
+    }
+
+    Gradient get_gradient() const noexcept {
+        return gradient;
+    }
 };
 
 struct BorderDescriptor {

@@ -17,6 +17,7 @@
  */
 
 #include "draw_private.hpp"
+#include "draw_gradient_private.hpp"
 #include "core/math.hpp"
 #include <cstring>
 #include <new>
@@ -414,6 +415,24 @@ bool render_rounded(DrawBuffer &buffer, const Area &bounds, const DrawTask &task
     if (!mask)
         return false;
 
+    const bool    gradient = !border && task.fill.gradient.direction() != GradientDirection::None;
+    Color32      *colors = gradient ? new (std::nothrow) Color32[size_t(clip.width())] : nullptr;
+    GradientState state;
+
+    if (gradient && (!colors || !state.init(task.fill.gradient, task.area.size()))) {
+        delete[] colors;
+        delete[] mask;
+        return false;
+    }
+
+    if (gradient)
+        state.prepare();
+
+    const bool horizontal = gradient && task.fill.gradient.direction() == GradientDirection::Horizontal;
+
+    if (horizontal)
+        state.row(clip.x1 - task.area.x1, 0, clip.width(), colors);
+
     const Color   color = border ? task.border.color : task.fill.color;
     const uint8_t opacity = border ? task.border.opacity : task.fill.opacity;
 
@@ -428,8 +447,15 @@ bool render_rounded(DrawBuffer &buffer, const Area &bounds, const DrawTask &task
             for (int32_t x = 0; x < clip.width(); ++x)
                 mask[x] = uint8_t((uint32_t(mask[x]) * opacity) >> 8);
         }
-        blend_mask_row(buffer, bounds, clip.x1, y, mask, clip.width(), color);
+        if (gradient) {
+            if (!horizontal)
+                state.row(clip.x1 - task.area.x1, y - task.area.y1, clip.width(), colors);
+            blend_gradient_row(buffer, bounds, clip.x1, y, mask, clip.width(), colors);
+        } else {
+            blend_mask_row(buffer, bounds, clip.x1, y, mask, clip.width(), color);
+        }
     }
+    delete[] colors;
     delete[] mask;
     return true;
 }

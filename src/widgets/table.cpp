@@ -745,6 +745,32 @@ bool Table::on_draw(Layer &layer) const noexcept {
     return ok;
 }
 
+bool Table::cell_gradient(Gradient &gradient, uint32_t row, uint32_t column, State state) const noexcept {
+    const auto *shared = static_cast<const Gradient *>(cell_style(row, column, StyleProperty::BgGradient, state).pointer);
+
+    if (shared && shared->direction() != GradientDirection::None) {
+        gradient = *shared;
+        return true;
+    }
+
+    const int32_t direction = cell_style(row, column, StyleProperty::BgGradientDirection, state).number;
+
+    gradient.disable();
+    gradient.clear_stops();
+    if (direction == int32_t(GradientDirection::None))
+        return true;
+
+    if (direction == int32_t(GradientDirection::Horizontal))
+        gradient.set_horizontal();
+    else if (direction == int32_t(GradientDirection::Vertical))
+        gradient.set_vertical();
+    else
+        return false; // Complex geometry requires a full Gradient descriptor.
+
+    return gradient.add_stop(uint8_t(clamp(cell_style(row, column, StyleProperty::BgMainStop, state).number, 0, 255)), cell_style(row, column, StyleProperty::BgColor, state).color, uint8_t(clamp(cell_style(row, column, StyleProperty::BgMainOpacity, state).number, 0, 255))) &&
+           gradient.add_stop(uint8_t(clamp(cell_style(row, column, StyleProperty::BgGradientStop, state).number, 0, 255)), cell_style(row, column, StyleProperty::BgGradientColor, state).color, uint8_t(clamp(cell_style(row, column, StyleProperty::BgGradientOpacity, state).number, 0, 255)));
+}
+
 bool Table::on_draw_cell(Layer &layer, uint32_t row, uint32_t column, Area bounds) const noexcept {
     if (row >= rows_ || column >= columns_ || bounds.empty())
         return false;
@@ -754,6 +780,9 @@ bool Table::on_draw_cell(Layer &layer, uint32_t row, uint32_t column, Area bound
     FillDescriptor   fill;
     BorderDescriptor border;
     TextDescriptor   text;
+
+    if (!cell_gradient(fill.gradient, row, column, state))
+        return false;
 
     fill.color = cell_style(row, column, StyleProperty::BgColor, state).color;
     fill.opacity = opacity(cell_style(row, column, StyleProperty::BgOpacity, state).number, opa);

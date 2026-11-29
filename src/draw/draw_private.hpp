@@ -55,6 +55,7 @@ struct DrawTask {
 // Shared mask blending uses the same destination-format rounding as A8 glyphs.
 
 void blend_mask_row(DrawBuffer &buffer, const Area &bounds, int32_t x, int32_t y, const uint8_t *mask, int32_t length, Color color) noexcept;
+void blend_gradient_row(DrawBuffer &buffer, const Area &bounds, int32_t x, int32_t y, const uint8_t *mask, int32_t length, const Color32 *colors) noexcept;
 bool render_rounded(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept;
 
 // Exact axis-aligned raster bounds from lv_draw_sw_line.c. Caller validates

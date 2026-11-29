@@ -771,6 +771,11 @@ bool Keyboard::on_draw(Layer &layer) const noexcept {
         BorderDescriptor border;
         TextDescriptor   text;
 
+        if (!background_gradient(fill.gradient, Part::Items, key_state)) {
+            layer.set_clip(saved);
+            return false;
+        }
+
         fill.color = style_value_for_state(StyleProperty::BgColor, Part::Items, key_state).color;
         fill.opacity = mixed_opacity(style_value_for_state(StyleProperty::BgOpacity, Part::Items, key_state).number, opa);
         fill.radius = style_value_for_state(StyleProperty::Radius, Part::Items, key_state).number;

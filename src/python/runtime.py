@@ -131,6 +131,7 @@ _draw_queries = frozenset((
     'one_line', 'password_mode', 'length', 'cursor_position',
     'options', 'option_count', 'selected', 'selected_text', 'is_open',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
+    'direction', 'stop_count', 'stop',
     'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
     'bounds', 'clip', 'fill', 'border', 'line', 'has_tasks'))
 
@@ -159,7 +160,7 @@ def _guard(original):
 # Generated method bodies stay unchanged. Guard the few included native classes.
 _object_classes = tuple(c for c in tuple(globals().values())
                         if isinstance(c, type) and issubclass(c, Object))
-_resource_classes = (Font, DrawBuffer, Display, Style, Group, KeyboardMap)
+_resource_classes = (Font, DrawBuffer, Display, Style, Group, KeyboardMap, Gradient)
 if 'SdlWindow' in globals():
     _resource_classes += (SdlWindow, SdlPointerInput, KeyboardInput, SdlKeyboardInput, SdlEventLoop)
 
@@ -240,7 +241,7 @@ def _exit(self, *_):
     self.close()
 
 
-_dependencies = {Font: (), DrawBuffer: (), Style: (), Group: (), KeyboardMap: (),
+_dependencies = {Font: (), DrawBuffer: (), Style: (), Group: (), KeyboardMap: (), Gradient: (),
                  Display: ((0, 'root'), (1, 'buffer'), (2, 'output'))}
 if 'SdlWindow' in globals():
     _dependencies.update({SdlWindow: (), SdlPointerInput: ((0, 'display'),), SdlKeyboardInput: ((0, 'group'),),
@@ -268,9 +269,9 @@ for _name in ('allocate', 'reshape', 'reset'):
 DrawBuffer.pixels = _guard(_python_pixels)  # A bytes copy, never a dangling view.
 
 
-def _resource_setter(original):
+def _resource_setter(original, resource_index=-1):
     def bind(self, *args):
-        resource = args[-1]
+        resource = args[resource_index]
         _check(self)
         _require_not_drawing()
         if resource is not None:
@@ -298,6 +299,41 @@ Textarea.set_font = _resource_setter(Textarea.set_font)
 Keyboard.set_font = _resource_setter(Keyboard.set_font)
 Table.set_font = _resource_setter(Table.set_font)
 Table.set_cell_font = _resource_setter(Table.set_cell_font)
+Table.set_cell_gradient = _resource_setter(Table.set_cell_gradient)
+
+_bind_gradient = _resource_setter(Object.set_gradient, 0)
+_native_style_gradient = Style.set_gradient
+_native_fill_gradient = FillDescriptor.set_gradient
+
+
+def _set_gradient(self, gradient, selector=None):
+    if selector is None:
+        return _bind_gradient(self, gradient)
+    return _bind_gradient(self, gradient, selector)
+
+
+def _style_gradient(self, gradient):
+    _check(self)
+    _require_not_drawing()
+    if gradient is not None:
+        _check(gradient)
+        _borrow(gradient, self)
+        # Conservative retention until Style.close(), including failed setters.
+        dependencies = getattr(self, '_dependencies', ())
+        if not any(item is gradient for item in dependencies):
+            self._dependencies = dependencies + (gradient,)
+    return _native_style_gradient(self, gradient)
+
+
+def _fill_gradient(self, gradient):
+    _check(gradient)
+    # The descriptor owns a copy; no borrower and no retention are necessary.
+    return _native_fill_gradient(self, gradient)
+
+
+Object.set_gradient = _set_gradient
+Style.set_gradient = _style_gradient
+FillDescriptor.set_gradient = _fill_gradient
 Image.set_source = _resource_setter(Image.set_source)
 
 

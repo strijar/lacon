@@ -86,6 +86,32 @@ void blend_mask_row(DrawBuffer &buffer, const Area &bounds, int32_t x, int32_t y
     }
 }
 
+void blend_gradient_row(DrawBuffer &buffer, const Area &bounds, int32_t x, int32_t y, const uint8_t *mask, int32_t length, const Color32 *colors) noexcept {
+    uint8_t      *pixel = buffer.pixel(uint32_t(x - bounds.x1), uint32_t(y - bounds.y1));
+    const uint8_t bytes = bytes_per_pixel(buffer.format());
+    const bool    argb = buffer.format() == ColorFormat::ARGB8888;
+
+    for (int32_t i = 0; i < length; ++i, pixel += bytes) {
+        const Color   color = Color::rgb(colors[i].red, colors[i].green, colors[i].blue);
+        const uint8_t alpha = colors[i].alpha >= 253 ? mask[i] : uint8_t(uint32_t(mask[i]) * colors[i].alpha >> 8);
+
+        if (!alpha)
+            continue;
+
+        if (alpha >= 253) {
+            pixel[0] = color.blue;
+            pixel[1] = color.green;
+            pixel[2] = color.red;
+            if (bytes == 4)
+                pixel[3] = argb ? alpha : 255;
+        } else if (argb) {
+            if (alpha > 2 || pixel[3] <= 2)
+                mix_argb(pixel, color, alpha);
+        } else
+            mix_rgb(pixel, color, alpha);
+    }
+}
+
 // Simple no-mask, solid-color branches of lv_draw_sw_fill / lv_draw_sw_blend.
 static void blend_fill(DrawBuffer &buffer, const Area &bounds, const DrawTask &task, Color color, uint8_t opacity) noexcept {
     Area clipped;
@@ -250,7 +276,7 @@ bool render_software(Layer &layer) noexcept {
 
         switch (task->type) {
             case DrawTaskType::Fill:
-                if (task->fill.radius == 0) {
+                if (task->fill.radius == 0 && task->fill.gradient.direction() == GradientDirection::None) {
                     blend_fill(layer.buffer_, layer.bounds_, *task, task->fill.color, task->fill.opacity);
                 } else if (!render_rounded(layer.buffer_, layer.bounds_, *task)) {
                     layer.discard();

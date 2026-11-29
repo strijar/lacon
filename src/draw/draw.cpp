@@ -14,6 +14,7 @@
  */
 
 #include "draw_private.hpp"
+#include "draw_gradient_private.hpp"
 #include "draw_label_private.hpp"
 #include "core/math.hpp"
 
@@ -70,6 +71,11 @@ void Layer::append(DrawTask *task) noexcept {
 
 bool Layer::fill(const Area &area, const FillDescriptor &descriptor) noexcept {
     if (!valid() || !valid_area(area) || descriptor.radius < 0 || descriptor.radius > coord_max)
+        return false;
+
+    GradientState gradient;
+
+    if (!gradient.init(descriptor.gradient, area.size()))
         return false;
 
     if (descriptor.opacity <= 2 || !area.intersects(clip_))

@@ -78,6 +78,10 @@ class Table : public Object {
     void *cell_user_data(uint32_t row, uint32_t column) const noexcept;
 
     bool       set_font(const Font &font) noexcept;
+    bool       set_cell_gradient(uint32_t row, uint32_t column, const Gradient *gradient) noexcept {
+        return set_cell_style(row, column, StyleProperty::BgGradient, gradient);
+    }
+
     bool       set_cell_font(uint32_t row, uint32_t column, const Font &font) noexcept;
     bool       set_cell_style(uint32_t row, uint32_t column, StyleProperty property, int32_t value) noexcept;
     bool       set_cell_style(uint32_t row, uint32_t column, StyleProperty property, Color value) noexcept;
@@ -127,6 +131,7 @@ class Table : public Object {
     Cell      *ensure_cell(uint32_t row, uint32_t column) noexcept;
     uint32_t   merge_end(uint32_t row, uint32_t column) const noexcept;
     uint32_t   merge_start(uint32_t row, uint32_t column) const noexcept;
+    bool       cell_gradient(Gradient &gradient, uint32_t row, uint32_t column, State state) const noexcept;
     State      cell_state(uint32_t row, uint32_t column) const noexcept;
     StyleValue cell_style(uint32_t row, uint32_t column, StyleProperty property, State state) const noexcept;
     bool       text_descriptor(uint32_t row, uint32_t column, State state, TextDescriptor &d) const noexcept;

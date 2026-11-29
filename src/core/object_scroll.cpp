@@ -194,6 +194,9 @@ bool Object::draw_scrollbars(Layer &layer) const noexcept {
     const bool     vertical = (unsigned(scroll_direction_) & unsigned(ScrollDirection::Vertical)) && extent.height > 0;
     FillDescriptor descriptor;
 
+    if (!background_gradient(descriptor.gradient, Part::Scrollbar, state()))
+        return false;
+
     descriptor.color = style_value(StyleProperty::BgColor, Part::Scrollbar).color;
     descriptor.opacity = uint8_t(clamp(opacity, 0, 255));
     if (draw_opacity() < 253)

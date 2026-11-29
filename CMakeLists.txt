@@ -22,6 +22,7 @@ add_library(lacon STATIC
     src/core/math.cpp
     src/core/text.cpp
     src/core/style.cpp
+    src/core/gradient.cpp
     src/core/object_style.cpp
     src/core/object_draw.cpp
     src/display/display.cpp
@@ -30,6 +31,7 @@ add_library(lacon STATIC
     src/draw/draw.cpp
     src/draw/draw_sw.cpp
     src/draw/draw_rect.cpp
+    src/draw/draw_gradient.cpp
     src/draw/draw_label.cpp
     src/font/font.cpp
     src/widgets/label.cpp
@@ -103,6 +105,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(gradient examples/gradient/main.cpp)
+    target_link_libraries(gradient PRIVATE lacon_example_sdl)
+    target_compile_options(gradient PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(keyboard examples/keyboard/main.cpp)
     target_link_libraries(keyboard PRIVATE lacon_example_sdl)

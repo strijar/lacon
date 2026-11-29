@@ -107,16 +107,48 @@ bool Object::draw_border(Layer &layer) const noexcept {
     descriptor.opacity = uint8_t(clamp(style_value(StyleProperty::BorderOpacity).number, 0, 255));
     descriptor.width = style_value(StyleProperty::BorderWidth).number;
     descriptor.radius = style_value(StyleProperty::Radius).number;
+
     const int32_t sides = style_value(StyleProperty::BorderSide).number;
 
     if (sides < 0 || (unsigned(sides) & ~15U))
         return false;
+
     descriptor.sides = BorderSide(sides);
+
     const uint8_t opacity = draw_opacity();
 
     if (opacity < 253)
         descriptor.opacity = uint8_t((uint32_t(descriptor.opacity) * opacity) >> 8);
+
     return area().empty() || layer.border(coords_, descriptor);
+}
+
+// LVGL lv_obj_init_draw_rect_dsc: full descriptor wins; otherwise two stops.
+bool Object::background_gradient(Gradient &gradient, Part part, State state) const noexcept {
+    const auto *shared = static_cast<const Gradient *>(style_value_for_state(StyleProperty::BgGradient, part, state).pointer);
+
+    if (shared && shared->direction() != GradientDirection::None) {
+        gradient = *shared;
+        return true;
+    }
+
+    const int32_t direction = style_value_for_state(StyleProperty::BgGradientDirection, part, state).number;
+
+    gradient.disable();
+    gradient.clear_stops();
+
+    if (direction == int32_t(GradientDirection::None))
+        return true;
+
+    if (direction == int32_t(GradientDirection::Horizontal))
+        gradient.set_horizontal();
+    else if (direction == int32_t(GradientDirection::Vertical))
+        gradient.set_vertical();
+    else
+        return false; // Complex geometry requires a full Gradient descriptor.
+
+    return gradient.add_stop(uint8_t(clamp(style_value_for_state(StyleProperty::BgMainStop, part, state).number, 0, 255)), style_value_for_state(StyleProperty::BgColor, part, state).color, uint8_t(clamp(style_value_for_state(StyleProperty::BgMainOpacity, part, state).number, 0, 255))) &&
+           gradient.add_stop(uint8_t(clamp(style_value_for_state(StyleProperty::BgGradientStop, part, state).number, 0, 255)), style_value_for_state(StyleProperty::BgGradientColor, part, state).color, uint8_t(clamp(style_value_for_state(StyleProperty::BgGradientOpacity, part, state).number, 0, 255)));
 }
 
 bool Object::draw_part(Layer &layer, const Area &bounds, Part part) const noexcept {
@@ -126,6 +158,9 @@ bool Object::draw_part(Layer &layer, const Area &bounds, Part part) const noexce
     FillDescriptor   fill;
     BorderDescriptor border;
     const uint8_t    opacity = draw_opacity();
+
+    if (!background_gradient(fill.gradient, part, state()))
+        return false;
 
     fill.color = style_value(StyleProperty::BgColor, part).color;
     fill.opacity = uint8_t(clamp(style_value(StyleProperty::BgOpacity, part).number, 0, 255));
@@ -161,6 +196,9 @@ bool Object::draw_part(Layer &layer, const Area &bounds, Part part) const noexce
 bool Object::on_draw(Layer &layer) const noexcept {
     FillDescriptor descriptor;
     const uint8_t  opacity = draw_opacity();
+
+    if (!background_gradient(descriptor.gradient, Part::Main, state()))
+        return false;
 
     descriptor.color = style_value(StyleProperty::BgColor).color;
     descriptor.opacity = uint8_t(clamp(style_value(StyleProperty::BgOpacity).number, 0, 255));

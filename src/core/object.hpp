@@ -4,6 +4,7 @@
 #include "event.hpp"
 #include "area.hpp"
 #include "style.hpp"
+#include "gradient.hpp"
 
 namespace lacon {
 
@@ -231,6 +232,12 @@ class Object {
     // One owned local Style per exact selector, created on first assignment.
     // Set/remove can allocate; false leaves previous values unchanged.
 
+    // Borrowed, like shared Style. nullptr restores the shorthand gradient.
+
+    bool set_gradient(const Gradient *gradient, StyleSelector selector = {}) noexcept {
+        return set_local_style(StyleProperty::BgGradient, gradient, selector);
+    }
+
     bool set_local_style(StyleProperty property, int32_t value, StyleSelector selector = {}) noexcept;
     bool set_local_style(StyleProperty property, Color value, StyleSelector selector = {}) noexcept;
     bool set_local_style(StyleProperty property, const void *value, StyleSelector selector = {}) noexcept;
@@ -304,6 +311,7 @@ class Object {
   protected:
     // Enqueue a styled rectangle part (background and border, ignoring BorderPost).
 
+    bool background_gradient(Gradient &gradient, Part part, State state) const noexcept;
     bool draw_part(Layer &layer, const Area &bounds, Part part) const noexcept;
 
     // Resolve a virtual part state without mutating the Object during drawing.
