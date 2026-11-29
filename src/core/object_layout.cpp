@@ -69,11 +69,11 @@ void Object::mark_layout_dirty() noexcept {
 }
 
 int32_t Object::content_width() const noexcept {
-    return pixel_clamp(int64_t(width()) - style_value(StyleProperty::PadLeft).number - style_value(StyleProperty::PadRight).number);
+    return pixel_clamp(int64_t(width()) - content_space(BorderSide::Left) - content_space(BorderSide::Right));
 }
 
 int32_t Object::content_height() const noexcept {
-    return pixel_clamp(int64_t(height()) - style_value(StyleProperty::PadTop).number - style_value(StyleProperty::PadBottom).number);
+    return pixel_clamp(int64_t(height()) - content_space(BorderSide::Top) - content_space(BorderSide::Bottom));
 }
 
 int32_t Object::dimension_spec(bool horizontal) const noexcept {
@@ -97,8 +97,8 @@ bool Object::measure_content(int32_t, Size &result) const noexcept {
 }
 
 bool Object::layout_content(bool horizontal, int32_t &result) const noexcept {
-    const int32_t start = style_value(horizontal ? StyleProperty::PadLeft : StyleProperty::PadTop).number;
-    const int32_t end = style_value(horizontal ? StyleProperty::PadRight : StyleProperty::PadBottom).number;
+    const int32_t start = content_space(horizontal ? BorderSide::Left : BorderSide::Top);
+    const int32_t end = content_space(horizontal ? BorderSide::Right : BorderSide::Bottom);
     const bool    main_flex = style_value(StyleProperty::Layout).number == int32_t(Layout::Flex) &&
                            ((style_value(StyleProperty::FlexFlow).number & 1) == 0) == horizontal;
     const int32_t gap = style_value(horizontal ? StyleProperty::PadColumn : StyleProperty::PadRow).number;
@@ -181,12 +181,18 @@ bool Object::layout_pass(bool &changed) noexcept {
             return false;
     }
 
-    const StyleProperty spacing[] = { StyleProperty::PadLeft, StyleProperty::PadRight, StyleProperty::PadTop, StyleProperty::PadBottom, StyleProperty::PadRow, StyleProperty::PadColumn, StyleProperty::MarginLeft, StyleProperty::MarginRight, StyleProperty::MarginTop, StyleProperty::MarginBottom };
+    const StyleProperty spacing[] = { StyleProperty::BorderWidth, StyleProperty::Radius, StyleProperty::PadLeft, StyleProperty::PadRight, StyleProperty::PadTop, StyleProperty::PadBottom, StyleProperty::PadRow, StyleProperty::PadColumn, StyleProperty::MarginLeft, StyleProperty::MarginRight, StyleProperty::MarginTop, StyleProperty::MarginBottom };
 
     for (StyleProperty property : spacing) {
         const int32_t value = style_value(property).number;
 
         if (value < 0 || value > coord_max)
+            return false;
+    }
+
+    const BorderSide sides[] = { BorderSide::Left, BorderSide::Right, BorderSide::Top, BorderSide::Bottom };
+    for (BorderSide side : sides) {
+        if (content_space(side) < 0)
             return false;
     }
 
@@ -244,8 +250,8 @@ bool Object::layout_pass(bool &changed) noexcept {
         if (x < coord_min || x > coord_max || y < coord_min || y > coord_max)
             return false;
 
-        const int64_t absolute_x = int64_t(x) + (parent_ ? int64_t(parent_->coords_.x1) + parent_->style_value(StyleProperty::PadLeft).number - parent_->scroll_.x : 0);
-        const int64_t absolute_y = int64_t(y) + (parent_ ? int64_t(parent_->coords_.y1) + parent_->style_value(StyleProperty::PadTop).number - parent_->scroll_.y : 0);
+        const int64_t absolute_x = int64_t(x) + (parent_ ? int64_t(parent_->coords_.x1) + parent_->content_space(BorderSide::Left) - parent_->scroll_.x : 0);
+        const int64_t absolute_y = int64_t(y) + (parent_ ? int64_t(parent_->coords_.y1) + parent_->content_space(BorderSide::Top) - parent_->scroll_.y : 0);
 
         if (absolute_x < coord_min || absolute_x > coord_max || absolute_y < coord_min || absolute_y > coord_max)
             return false;

@@ -219,8 +219,8 @@ bool Object::layout_flex(bool &changed) noexcept {
     const int32_t cross_available = row ? content_height() : content_width();
     const int32_t item_gap = number(*this, row ? StyleProperty::PadColumn : StyleProperty::PadRow);
     const int32_t track_gap = number(*this, row ? StyleProperty::PadRow : StyleProperty::PadColumn);
-    const int64_t origin_x = int64_t(coords_.x1) + number(*this, StyleProperty::PadLeft) - scroll_.x;
-    const int64_t origin_y = int64_t(coords_.y1) + number(*this, StyleProperty::PadTop) - scroll_.y;
+    const int64_t origin_x = int64_t(coords_.x1) + content_space(BorderSide::Left) - scroll_.x;
+    const int64_t origin_y = int64_t(coords_.y1) + content_space(BorderSide::Top) - scroll_.y;
     Object       *first = reverse ? last_child_ : first_child_;
 
     if (dimension_spec(!row) == size_content && !flex_managed(!row) && !grid_managed(!row))

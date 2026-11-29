@@ -90,16 +90,16 @@ bool Label::descriptor(TextDescriptor &d) const noexcept {
 }
 
 bool Label::content_area(Area &content) const noexcept {
-    const int32_t left = style_value(StyleProperty::PadLeft).number;
-    const int32_t top = style_value(StyleProperty::PadTop).number;
-    const int32_t right = style_value(StyleProperty::PadRight).number;
-    const int32_t bottom = style_value(StyleProperty::PadBottom).number;
+    const int32_t left = content_space(BorderSide::Left);
+    const int32_t top = content_space(BorderSide::Top);
+    const int32_t right = content_space(BorderSide::Right);
+    const int32_t bottom = content_space(BorderSide::Bottom);
 
     if (left < 0 || top < 0 || right < 0 || bottom < 0 ||
         left > coord_max || top > coord_max || right > coord_max || bottom > coord_max)
         return false;
 
-    const Area    a = area();
+    const Area a = area();
 
     const int64_t x1 = int64_t(a.x1) + left, y1 = int64_t(a.y1) + top;
     const int64_t x2 = int64_t(a.x2) - right, y2 = int64_t(a.y2) - bottom;
@@ -116,20 +116,20 @@ bool Label::content_area(Area &content) const noexcept {
 bool Label::text_size(Size &result) const noexcept {
     TextDescriptor d;
 
-    Area           content;
+    Area content;
 
-    Size           size;
+    Size size;
 
     if (!descriptor(d) || !content_area(content))
         return false;
 
-    const int64_t available = int64_t(width()) - style_value(StyleProperty::PadLeft).number - style_value(StyleProperty::PadRight).number;
+    const int64_t available = int64_t(width()) - content_space(BorderSide::Left) - content_space(BorderSide::Right);
 
     if (!measure_text(d, available > 0 ? int32_t(available) : 0, size))
         return false;
 
-    const int64_t width = int64_t(size.width) + style_value(StyleProperty::PadLeft).number + style_value(StyleProperty::PadRight).number;
-    const int64_t height = int64_t(size.height) + style_value(StyleProperty::PadTop).number + style_value(StyleProperty::PadBottom).number;
+    const int64_t width = int64_t(size.width) + content_space(BorderSide::Left) + content_space(BorderSide::Right);
+    const int64_t height = int64_t(size.height) + content_space(BorderSide::Top) + content_space(BorderSide::Bottom);
 
     if (width > coord_max || height > coord_max)
         return false;
@@ -155,7 +155,7 @@ bool Label::on_draw(Layer &layer) const noexcept {
 
     TextDescriptor d;
 
-    Area           content;
+    Area content;
 
     if (!content_area(content))
         return false;

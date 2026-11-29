@@ -12,6 +12,15 @@ namespace lacon {
 struct FillDescriptor {
     Color   color;
     uint8_t opacity = 255;
+    int32_t radius = 0; // Clamped to half the shortest side, LVGL AA4 corners.
+};
+
+struct BorderDescriptor {
+    Color      color;
+    int32_t    width = 1;
+    int32_t    radius = 0;
+    uint8_t    opacity = 255;
+    BorderSide sides = BorderSide::Full; // Any combination of Left/Right/Top/Bottom.
 };
 
 struct LineDescriptor {
@@ -24,6 +33,7 @@ struct LineDescriptor {
 
 // Borrowed text/font must remain unchanged and alive until render/discard.
 // UTF-8, left-to-right. Nonnegative spacing; Auto alignment means Left.
+
 struct TextDescriptor {
     const char *text = "";
     const Font *font = nullptr;
@@ -38,10 +48,12 @@ struct TextDescriptor {
 // LVGL line measurement, including a final empty line after a newline.
 // False on invalid parameters, FreeType failure or coordinate overflow;
 // result unchanged. Empty text has width 0 and one font line of height.
+
 bool measure_text(const TextDescriptor &descriptor, int32_t width, Size &result) noexcept;
 
 // Borrowed buffer and pixels must remain alive and unchanged until render/discard.
 // RGB888, XRGB8888 or straight-alpha ARGB8888; no scaling or conversion on load.
+
 struct ImageDescriptor {
     const DrawBuffer *source = nullptr;
     uint8_t           opacity = 255;
@@ -51,7 +63,7 @@ struct DrawTask;
 class Layer;
 
 // One synchronous software draw unit. Consumes tasks in submission order,
-// releases each finished task. Text rendering may allocate inside FreeType.
+// releases each finished task. Rounded masks and FreeType text may allocate.
 // False on invalid layer or render failure; remaining tasks are discarded.
 // Destination must contain initialized pixels before translucent drawing.
 
@@ -98,6 +110,12 @@ class Layer {
 
     bool fill(const Area &area, const FillDescriptor &descriptor) noexcept;
 
+    // Inward border, independently translucent. Radius and width >= 0.
+    // Internal/reserved side bits are rejected. Rounded rendering allocates scratch
+    // masks; failure discards pending tasks via render_software/Display retry.
+
+    bool border(const Area &area, const BorderDescriptor &descriptor) noexcept;
+
     // Axis-aligned, solid lines only. Diagonals return false. Width 0 or equal
     // endpoints draw nothing. LVGL excludes the greater endpoint and biases even
     // widths toward the negative perpendicular direction. No rounded caps.
@@ -110,6 +128,7 @@ class Layer {
 
     // Draw at native size from an absolute top-left position. Source storage must
     // not overlap the destination (including separately attached buffer views).
+
     bool image(Point origin, const ImageDescriptor &descriptor) noexcept;
 
     bool has_tasks() const noexcept {

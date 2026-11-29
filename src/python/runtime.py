@@ -121,7 +121,7 @@ _draw_queries = frozenset((
     'scroll_x', 'scroll_y', 'scroll_extent', 'scroll_direction',
     'state', 'hidden', 'clickable', 'text', 'long_mode', 'text_size', 'on_draw',
     'valid', 'format', 'stride', 'pixels', 'line_height', 'ascender',
-    'bounds', 'clip', 'fill', 'line', 'has_tasks'))
+    'bounds', 'clip', 'fill', 'border', 'line', 'has_tasks'))
 
 
 def _require_not_drawing():

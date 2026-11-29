@@ -8,6 +8,7 @@
 namespace lacon {
 
 // Advances at least one byte for malformed input, like lv_text_utf8_next.
+
 uint32_t text_next(const char *text, std::size_t &offset) noexcept;
 
 struct TextLine {

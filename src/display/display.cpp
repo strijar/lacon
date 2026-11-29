@@ -93,7 +93,11 @@ bool Display::draw_tree(const Object &object, Layer &layer, const Area &clip) no
             return false;
     }
 
-    return layer.set_clip(object_clip) && object.draw_scrollbars(layer);
+    if (!layer.set_clip(object_clip))
+        return false;
+    if (object.style_value(StyleProperty::BorderPost).number && !object.draw_border(layer))
+        return false;
+    return object.draw_scrollbars(layer);
 }
 
 bool Display::refresh() noexcept {

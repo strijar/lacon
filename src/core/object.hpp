@@ -283,7 +283,8 @@ class Object {
 
     virtual void on_event(Event &event) noexcept;
 
-    // Main drawing before children. Default draws flat Main BgColor/BgOpacity.
+    // Main drawing before children. Default draws Main background/radius/border.
+    // BorderPost is drawn by Display after children. Radius does not clip children.
     // Only enqueue drawing within current clip; false propagates allocation failure.
     // No tree/style/geometry mutation, events or deletion during draw/flush.
     // Derived classes call Object::on_draw explicitly if they want its background.
@@ -295,7 +296,8 @@ class Object {
     // deletion; not a Python override point. Width constrains wrapped text.
 
     virtual bool measure_content(int32_t available_width, Size &result) const noexcept;
-    uint8_t      draw_opacity() const noexcept; // LVGL recursive ordinary Opacity, not group opacity.
+    int32_t      content_space(BorderSide side) const noexcept; // Border + padding; -1 on invalid style.
+    uint8_t      draw_opacity() const noexcept;                 // LVGL recursive ordinary Opacity, not group opacity.
 
   private:
     template <auto Method, class T>
@@ -327,6 +329,7 @@ class Object {
     bool            apply_scroll(int32_t x, int32_t y) noexcept;
     bool            scroll_step(int32_t dx, int32_t dy) noexcept;
     bool            readjust_scroll_tree(bool &changed) noexcept;
+    bool            draw_border(Layer &layer) const noexcept;
     bool            draw_scrollbars(Layer &layer) const noexcept;
     Point           scroll_;
     ScrollDirection scroll_direction_ = ScrollDirection::None;

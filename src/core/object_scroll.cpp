@@ -48,9 +48,9 @@ Size Object::scroll_extent() const noexcept {
             continue;
 
         const int64_t x = int64_t(child->coords_.x2) + scroll_.x - coords_.x2 +
-                          style_value(StyleProperty::PadRight).number + child->style_value(StyleProperty::MarginRight).number;
+                          content_space(BorderSide::Right) + child->style_value(StyleProperty::MarginRight).number;
         const int64_t y = int64_t(child->coords_.y2) + scroll_.y - coords_.y2 +
-                          style_value(StyleProperty::PadBottom).number + child->style_value(StyleProperty::MarginBottom).number;
+                          content_space(BorderSide::Bottom) + child->style_value(StyleProperty::MarginBottom).number;
         if (x > right)
             right = x;
         if (y > bottom)

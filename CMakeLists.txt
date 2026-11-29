@@ -26,6 +26,7 @@ add_library(lacon STATIC
     src/draw/draw_buffer.cpp
     src/draw/draw.cpp
     src/draw/draw_sw.cpp
+    src/draw/draw_rect.cpp
     src/draw/draw_label.cpp
     src/font/font.cpp
     src/widgets/label.cpp
@@ -91,6 +92,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
     target_include_directories(lacon_example_sdl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/examples")
     target_link_libraries(lacon_example_sdl PUBLIC lacon_sdl)
     target_compile_options(lacon_example_sdl PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(rect examples/rect/main.cpp)
+    target_link_libraries(rect PRIVATE lacon_example_sdl)
+    target_compile_options(rect PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(scroll examples/scroll/main.cpp)
     target_link_libraries(scroll PRIVATE lacon_example_sdl)

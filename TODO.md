@@ -22,7 +22,7 @@
 - [x] Layout + Flex: padding/gaps, row/column, wrap/reverse, alignment/grow, пересчёт дерева, content/percent sizing; визуальные SDL-примеры C++/Python — реализация принята.
 - [x] Grid: fixed/CONTENT/FR tracks, spans, alignment/Stretch, shared/local styles и визуальный SDL-пример C++ — реализация принята; subgrid/RTL и Python-владение шаблонами не входят в блок.
 - [x] Scrolling: bounded container offsets, drag/SDL wheel, ancestor selection, scroll events, auto scrollbars, C++/Python SDL-примеры — реализация принята. Inertia/elastic/snap, RTL, scroll-to-view и прокрутка собственного рисунка виджета отложены.
-- [ ] Draw: скруглённые прямоугольники и границы — после scrolling.
+- [x] Draw: скруглённые прямоугольники и границы — реализация принята; AA4 LVGL, стороны/opacity/BorderPost, учёт границы в content geometry, SDL-примеры C++/Python. ClipCorner, тени и градиенты не входят в блок.
 - [ ] Slider — после расширения Draw.
 - [ ] Switch — после Slider.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.

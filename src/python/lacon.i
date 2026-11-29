@@ -180,6 +180,7 @@ OBJECT_POINTER(lacon::Image)
 %ignore lacon::_python_require_alive;
 %ignore lacon::ObjectDestructionObserver;
 %ignore lacon::Object::measure_content;
+%ignore lacon::Object::content_space;
 %ignore lacon::Label::measure_content;
 %ignore lacon::Image::measure_content;
 %ignore lacon::Object::observe_destruction;

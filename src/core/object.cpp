@@ -37,8 +37,8 @@ Object::Object(Object *parent) noexcept
     parent_->last_child_ = this;
     mark_layout_dirty();
 
-    const int64_t x = int64_t(parent_->coords_.x1) + parent_->style_value(StyleProperty::PadLeft).number - parent_->scroll_.x;
-    const int64_t y = int64_t(parent_->coords_.y1) + parent_->style_value(StyleProperty::PadTop).number - parent_->scroll_.y;
+    const int64_t x = int64_t(parent_->coords_.x1) + parent_->content_space(BorderSide::Left) - parent_->scroll_.x;
+    const int64_t y = int64_t(parent_->coords_.y1) + parent_->content_space(BorderSide::Top) - parent_->scroll_.y;
 
     if (x >= coord_min && x <= coord_max && y >= coord_min && y <= coord_max)
         apply_position(int32_t(x), int32_t(y));
@@ -180,8 +180,8 @@ bool Object::set_position(int32_t x, int32_t y) noexcept {
     }
 
     if (parent_) {
-        const int64_t absolute_x = int64_t(x) + parent_->coords_.x1 + parent_->style_value(StyleProperty::PadLeft).number - parent_->scroll_.x;
-        const int64_t absolute_y = int64_t(y) + parent_->coords_.y1 + parent_->style_value(StyleProperty::PadTop).number - parent_->scroll_.y;
+        const int64_t absolute_x = int64_t(x) + parent_->coords_.x1 + parent_->content_space(BorderSide::Left) - parent_->scroll_.x;
+        const int64_t absolute_y = int64_t(y) + parent_->coords_.y1 + parent_->content_space(BorderSide::Top) - parent_->scroll_.y;
 
         if (absolute_x < coord_min || absolute_x > coord_max || absolute_y < coord_min || absolute_y > coord_max)
             return false;
@@ -194,8 +194,8 @@ bool Object::set_position(int32_t x, int32_t y) noexcept {
 
 bool Object::set_absolute_position(int32_t x, int32_t y) noexcept {
     if (parent_) {
-        const int64_t rx = int64_t(x) - parent_->coords_.x1 - parent_->style_value(StyleProperty::PadLeft).number + parent_->scroll_.x;
-        const int64_t ry = int64_t(y) - parent_->coords_.y1 - parent_->style_value(StyleProperty::PadTop).number + parent_->scroll_.y;
+        const int64_t rx = int64_t(x) - parent_->coords_.x1 - parent_->content_space(BorderSide::Left) + parent_->scroll_.x;
+        const int64_t ry = int64_t(y) - parent_->coords_.y1 - parent_->content_space(BorderSide::Top) + parent_->scroll_.y;
 
         if (rx < coord_min || rx > coord_max || ry < coord_min || ry > coord_max)
             return false;
@@ -292,8 +292,8 @@ bool Object::apply_size(int32_t width, int32_t height) noexcept {
 
 Point Object::position() const noexcept {
     if (parent_) {
-        const int64_t x = int64_t(coords_.x1) - parent_->coords_.x1 - parent_->style_value(StyleProperty::PadLeft).number + parent_->scroll_.x;
-        const int64_t y = int64_t(coords_.y1) - parent_->coords_.y1 - parent_->style_value(StyleProperty::PadTop).number + parent_->scroll_.y;
+        const int64_t x = int64_t(coords_.x1) - parent_->coords_.x1 - parent_->content_space(BorderSide::Left) + parent_->scroll_.x;
+        const int64_t y = int64_t(coords_.y1) - parent_->coords_.y1 - parent_->content_space(BorderSide::Top) + parent_->scroll_.y;
 
         // Styles can be temporarily invalid until update_layout rejects them.
         return { int32_t(x < coord_min ? coord_min : x > coord_max ? coord_max

@@ -70,16 +70,68 @@ uint8_t Object::draw_opacity() const noexcept {
     return result <= 2 ? 0 : result;
 }
 
+// LVGL lv_obj_get_style_space_*: border occupies content space even if transparent.
+int32_t Object::content_space(BorderSide side) const noexcept {
+    const int32_t width = style_value(StyleProperty::BorderWidth).number;
+    const int32_t sides = style_value(StyleProperty::BorderSide).number;
+
+    if (width < 0 || width > coord_max || sides < 0 || (unsigned(sides) & ~15U))
+        return -1;
+    const StyleProperty property = side == BorderSide::Left ? StyleProperty::PadLeft : side == BorderSide::Right ? StyleProperty::PadRight
+                                                                                   : side == BorderSide::Top     ? StyleProperty::PadTop
+                                                                                                                 : StyleProperty::PadBottom;
+    const int32_t       padding = style_value(property).number;
+    const int64_t       result = int64_t(padding) + ((unsigned(sides) & unsigned(side)) ? width : 0);
+
+    return padding < 0 || result > coord_max ? -1 : int32_t(result);
+}
+
+bool Object::draw_border(Layer &layer) const noexcept {
+    BorderDescriptor descriptor;
+
+    descriptor.color = style_value(StyleProperty::BorderColor).color;
+    descriptor.opacity = uint8_t(clamp(style_value(StyleProperty::BorderOpacity).number, 0, 255));
+    descriptor.width = style_value(StyleProperty::BorderWidth).number;
+    descriptor.radius = style_value(StyleProperty::Radius).number;
+    const int32_t sides = style_value(StyleProperty::BorderSide).number;
+
+    if (sides < 0 || (unsigned(sides) & ~15U))
+        return false;
+    descriptor.sides = BorderSide(sides);
+    const uint8_t opacity = draw_opacity();
+
+    if (opacity < 253)
+        descriptor.opacity = uint8_t((uint32_t(descriptor.opacity) * opacity) >> 8);
+    return area().empty() || layer.border(coords_, descriptor);
+}
+
 bool Object::on_draw(Layer &layer) const noexcept {
     FillDescriptor descriptor;
     const uint8_t  opacity = draw_opacity();
 
     descriptor.color = style_value(StyleProperty::BgColor).color;
     descriptor.opacity = uint8_t(clamp(style_value(StyleProperty::BgOpacity).number, 0, 255));
+    descriptor.radius = style_value(StyleProperty::Radius).number;
     if (opacity < 253)
         descriptor.opacity = uint8_t((uint32_t(descriptor.opacity) * opacity) >> 8);
 
-    return layer.fill(coords_, descriptor);
+    Area background = coords_;
+
+    // LVGL lv_draw_rect: inset opaque-border background by one pixel to avoid
+    // two overlapping AA edges creating a colored fringe at rounded corners.
+
+    if (descriptor.radius && opacity >= 253 && style_value(StyleProperty::BorderWidth).number > 1 &&
+        style_value(StyleProperty::BorderOpacity).number >= 253) {
+        const unsigned sides = unsigned(style_value(StyleProperty::BorderSide).number);
+
+        background.x1 += (sides & unsigned(BorderSide::Left)) ? 1 : 0;
+        background.x2 -= (sides & unsigned(BorderSide::Right)) ? 1 : 0;
+        background.y1 += (sides & unsigned(BorderSide::Top)) ? 1 : 0;
+        background.y2 -= (sides & unsigned(BorderSide::Bottom)) ? 1 : 0;
+    }
+    if (!background.empty() && !layer.fill(background, descriptor))
+        return false;
+    return style_value(StyleProperty::BorderPost).number != 0 || draw_border(layer);
 }
 
 } // namespace lacon

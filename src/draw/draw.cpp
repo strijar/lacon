@@ -69,7 +69,7 @@ void Layer::append(DrawTask *task) noexcept {
 }
 
 bool Layer::fill(const Area &area, const FillDescriptor &descriptor) noexcept {
-    if (!valid() || !valid_area(area))
+    if (!valid() || !valid_area(area) || descriptor.radius < 0 || descriptor.radius > coord_max)
         return false;
 
     if (descriptor.opacity <= 2 || !area.intersects(clip_))
@@ -80,6 +80,19 @@ bool Layer::fill(const Area &area, const FillDescriptor &descriptor) noexcept {
     if (!task)
         return false;
 
+    append(task);
+    return true;
+}
+
+bool Layer::border(const Area &area, const BorderDescriptor &descriptor) noexcept {
+    if (!valid() || !valid_area(area) || descriptor.width < 0 || descriptor.width > coord_max ||
+        descriptor.radius < 0 || descriptor.radius > coord_max || (unsigned(descriptor.sides) & ~15U))
+        return false;
+    if (!descriptor.width || descriptor.sides == BorderSide::None || descriptor.opacity <= 2 || !area.intersects(clip_))
+        return true;
+    auto *task = new (std::nothrow) DrawTask(area, clip_, descriptor);
+    if (!task)
+        return false;
     append(task);
     return true;
 }

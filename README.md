@@ -76,7 +76,7 @@ CMake находит системную библиотеку через `find_pa
 
 Label копирует текст через `set_text()`, поддерживает UTF-8, Wrap/Clip, Left/Center/Right
 (Auto = Left), цвет, прозрачность, неотрицательные межбуквенные/межстрочные интервалы
-и padding. Геометрия задаётся пикселями либо через Layout; `text_size()` измеряет текст с padding, но не
+и padding. Геометрия задаётся пикселями либо через Layout; `text_size()` измеряет текст с padding и границей, но не
 меняет размеры. Размер шрифта — 1..4096 пикселей. Используются scalable Unicode
 шрифты, face 0, grayscale A8 и кернинг; неподдержанный символ рисуется как `.notdef`.
 Нет shaping/BiDi, цветных emoji, fallback, декораций, анимации
@@ -642,3 +642,43 @@ PYTHONPATH=build-python/python python3 examples/python/scroll.py /path/to/font.t
 # Ограниченный прогон без рабочего стола:
 SDL_VIDEODRIVER=dummy ./build-sdl/scroll /path/to/font.ttf --frames 120
 ```
+
+
+## Скруглённые прямоугольники и границы
+
+`FillDescriptor::radius` скругляет заливку; `Layer::border(area, descriptor)`
+добавляет отдельную задачу границы. `BorderDescriptor` содержит color, width,
+radius, opacity и sides. Допустимы комбинации Left/Right/Top/Bottom, включая
+None и Full; Internal не поддерживается. Radius и width — от 0 до coord_max,
+радиус ограничивается половиной меньшей стороны. Дескрипторы копируются в задачи.
+
+Сохранены AA4-расчёт окружности и радиусная маска LVGL из lv_draw_sw_mask.c,
+внешняя/обратная внутренняя маска границы из lv_draw_sw_border.c и правила
+заливки lv_draw_sw_fill.c/lv_draw_rect.c. Поддерживаются RGB888, XRGB8888,
+straight-alpha ARGB8888, clipping и прозрачность. Вместо глобального кэша окружностей
+используется локальная память одной задачи. При отказе выделения памяти
+render_software возвращает false и освобождает оставшиеся задачи; Display сохраняет
+запрос полного повторного рисования. Уже завершённые задачи не откатываются.
+
+Object использует Radius, BorderWidth/Color/Opacity/Side/Post. BorderPost рисует
+границу после детей, до scrollbar; по умолчанию граница рисуется вместе с фоном.
+Как в LVGL, непрозрачная толстая граница уменьшает скруглённый фон на один пиксель
+для устранения цветной каймы. Граница занимает место вместе с padding даже при
+нулевой прозрачности: это учитывают позиции детей, content/percent sizing,
+Flex/Grid, Label и scrolling. Производный on_draw вызывает базовый метод,
+если ему нужен стандартный фон и обычная граница.
+
+Radius не скругляет clipping дочерних объектов и hit testing. ClipCorner, тени,
+outline, градиенты и трансформации в этот блок не входят.
+
+Визуальные примеры (CMake с SDL; для Python также включить Python-модуль):
+
+```sh
+"$lacon_build_dir/rect" /path/to/font.ttf
+PYTHONPATH="$lacon_build_dir/python" python3 examples/python/rect.py /path/to/font.ttf
+```
+
+C++ показывает квадратные/скруглённые формы, pill, отдельные стороны, толстую
+границу, прозрачность и BorderPost. Кнопки переключают радиус, прозрачность и
+порядок рисования. Python показывает новые дескрипторы через on_draw.
+По умолчанию окно открыто до закрытия/Escape; `--frames 120` ограничивает прогон.
