@@ -60,7 +60,9 @@ class Font {
     // Rasterization produces grayscale A8; no color/LCD glyphs or shaping.
     // Bitmap is borrowed until the next glyph() call on this Font (including
     // metrics-only calls). Consume it immediately; never retain it in draw tasks.
-    // Metrics-only calls return advance; bitmap fields remain zero.
+    // Metrics-only calls return advance. Bitmap fonts also return exact width,
+    // height and offsets without decoding; bitmap/pitch remain null/zero.
+    // FreeType metrics-only calls leave the box zero (unknown until rasterized).
     // False leaves result unchanged. Other controls < 0x20 have zero metrics.
 
     bool glyph(uint32_t codepoint, uint32_t next, Glyph &result, bool rasterize = false) const noexcept;

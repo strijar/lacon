@@ -347,10 +347,16 @@ static bool decode(const BitmapFontData &data, uint32_t id, uint8_t *buffer) noe
             }
         }
     } else {
-        Rle        rle { input, size, data.bpp };
-        uint8_t   *previous = buffer + size_t(glyph.width) * glyph.height;
-        uint8_t   *line = previous + glyph.width;
-        const bool prefilter = data.format == FontBitmapFormat::Compressed;
+        // LVGL selects the alpha table once per glyph, outside the pixel loop.
+        static constexpr uint8_t opa2[] = { 0, 85, 170, 255 };
+        static constexpr uint8_t opa3[] = { 0, 36, 73, 109, 146, 182, 218, 255 };
+        static constexpr uint8_t opa4[] = { 0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255 };
+        const uint8_t *const     alpha = data.bpp == 2 ? opa2 : data.bpp == 3 ? opa3
+                                                                              : opa4;
+        Rle                      rle { input, size, data.bpp };
+        uint8_t                 *previous = buffer + size_t(glyph.width) * glyph.height;
+        uint8_t                 *line = previous + glyph.width;
+        const bool               prefilter = data.format == FontBitmapFormat::Compressed;
 
         for (uint32_t y = 0; y < glyph.height; ++y) {
             for (uint32_t x = 0; x < glyph.width; ++x)
@@ -361,7 +367,7 @@ static bool decode(const BitmapFontData &data, uint32_t id, uint8_t *buffer) noe
 
             for (uint32_t x = 0; x < glyph.width; ++x) {
                 previous[x] = y && prefilter ? line[x] ^ previous[x] : line[x];
-                *buffer++ = opacity(previous[x], data.bpp);
+                *buffer++ = alpha[previous[x]];
             }
         }
     }
@@ -406,12 +412,12 @@ bool Font::bitmap_glyph(uint32_t codepoint, uint32_t next, Glyph &result, bool r
         return false;
 
     glyph.advance = int32_t((advance + 8) >> 4);
+    glyph.width = source.width;
+    glyph.height = source.height;
+    glyph.offset_x = source.offset_x;
+    glyph.offset_y = source.offset_y;
 
     if (rasterize) {
-        glyph.width = source.width;
-        glyph.height = source.height;
-        glyph.offset_x = source.offset_x;
-        glyph.offset_y = source.offset_y;
         glyph.pitch = source.width;
 
         if (source.width && source.height) {
