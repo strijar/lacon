@@ -27,6 +27,7 @@ struct Glyph {
 class Font {
   public:
     // Scalable Unicode font, face index 0, pixel size 1..4096; check valid().
+    // With LACON_USE_FREETYPE=0 this constructor always produces !valid().
 
     explicit Font(const char *path, uint32_t pixel_size) noexcept;
 

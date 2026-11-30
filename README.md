@@ -62,7 +62,8 @@ receiver нельзя обращаться к его полям, включая 
 
 ## Label и FreeType
 
-Для сборки теперь требуется FreeType development package (например, `libfreetype6-dev`).
+При `LACON_USE_FREETYPE=ON` (по умолчанию) требуется FreeType development package
+(например, `libfreetype6-dev`).
 CMake находит системную библиотеку через `find_package(Freetype REQUIRED)`;
 исходники FreeType и шрифты в репозиторий не копируются. Проверено с FreeType 2.10.4.
 Растровый формат LVGL fmt_txt поддерживается отдельным конструктором `Font`; см. раздел «Растровые шрифты LVGL» ниже.
@@ -223,7 +224,8 @@ RAM-источник, alpha, clipping, изменение пикселей и с
 
 ## PNG
 
-Требуется системная **libpng >= 1.6** с simplified read API и stdio (и её
+При `LACON_USE_PNG=ON` (по умолчанию) требуется системная **libpng >= 1.6**
+с simplified read API и stdio (и её
 зависимость zlib); CMake использует `PNG::PNG`. Алгоритм декодирования взят из
 адаптера LVGL `src/libs/libpng/lv_libpng.c`: libpng преобразует вход в 8-битный
 BGRA, соответствующий straight-alpha ARGB8888 Lacon. Палитра, grayscale,
@@ -1496,3 +1498,38 @@ cmake --build build
 ./build/bitmap_font
 SDL_VIDEODRIVER=dummy ./build/bitmap_font --frames 30
 ```
+
+
+## Сборка без FreeType и PNG
+
+Независимые опции `LACON_USE_FREETYPE` и `LACON_USE_PNG` по умолчанию включены.
+При OFF соответствующий пакет не ищется и не линкуется. При ON отсутствие
+development-пакета остаётся ошибкой конфигурации, без неявного отключения функций.
+
+```sh
+cmake -S . -B build-minimal -DLACON_USE_FREETYPE=OFF -DLACON_USE_PNG=OFF
+cmake --build build-minimal -j2
+```
+
+В таком варианте остаются bitmap Font, Label и остальные виджеты, DrawBuffer,
+изображения из памяти и renderer. Файловый `Font(path, size)` всегда имеет
+`valid() == false`; `load_png()`/`decode_png()` возвращают `nullptr`. Публичный API
+сохранён, Python-модуль можно собирать с любым сочетанием опций. Python bitmap API
+по-прежнему не реализован. Цель `lacon` передаёт потребителям определения
+`LACON_USE_FREETYPE=0/1` и `LACON_USE_PNG=0/1` для условного прикладного кода.
+
+CMake не добавляет примеры с обязательной отключённой возможностью: `label` и
+TTF-зависимые SDL/extra-примеры требуют FreeType, `png` — PNG, `button` — оба.
+Сами библиотеки `lacon_sdl` и `lacon_extra` остаются доступны. Простой `sdl_example`
+работает без шрифта, а `bitmap_font` использует встроенные таблицы:
+
+```sh
+cmake -S . -B build-minimal -DLACON_USE_FREETYPE=OFF -DLACON_USE_PNG=OFF \
+    -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build build-minimal -j2
+./build-minimal/bitmap_font --frames 120
+```
+
+SDL2 остаётся отдельной зависимостью только при включении SDL. Выключение PNG
+отключает зависимость Lacon от libpng/zlib; сторонние библиотеки могут иметь
+собственные транзитивные зависимости.

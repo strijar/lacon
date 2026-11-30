@@ -40,7 +40,8 @@ Python binding в этот блок не входит.
 
 ## SDL-пример
 
-Нужны обычные зависимости Lacon (FreeType, PNG) и SDL2. Путь к шрифту задаётся
+Для этих SDL-примеров нужны FreeType (`LACON_USE_FREETYPE=ON`) и SDL2; PNG
+не обязателен. Сама `lacon_extra` собирается и без FreeType/PNG. Путь к шрифту задаётся
 при запуске:
 
 ```sh

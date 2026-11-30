@@ -14,6 +14,8 @@
  */
 
 #include "png.hpp"
+
+#if LACON_USE_PNG
 #include <png.h>
 #include <new>
 
@@ -21,7 +23,11 @@
 #error "Lacon requires libpng simplified read and stdio support"
 #endif
 
+#endif
+
 namespace lacon {
+
+#if LACON_USE_PNG
 
 // The caller frees png_image on every path, including failed begin/finish calls.
 
@@ -74,5 +80,20 @@ DrawBuffer *decode_png(const void *data, size_t size) noexcept {
     png_image_free(&image);
     return buffer;
 }
+
+#else
+
+DrawBuffer *load_png(const char *path) noexcept {
+    (void) path;
+    return nullptr;
+}
+
+DrawBuffer *decode_png(const void *data, size_t size) noexcept {
+    (void) data;
+    (void) size;
+    return nullptr;
+}
+
+#endif
 
 } // namespace lacon

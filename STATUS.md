@@ -1370,3 +1370,43 @@ build/ и прежний Python cache сохранены, LVGL не измене
 реализацию, SDL-пример с данными шрифта и документацию. При фиксации исходники
 не менялись; повторные сборки и запуски не выполнялись. build/ и Python cache
 оставлены вне коммита. Следующие задачи не начинались; push не выполнялся.
+
+## Опциональные FreeType и PNG — реализация для ревью
+
+Добавлены независимые CMake-опции LACON_USE_FREETYPE и LACON_USE_PNG, обе ON
+по умолчанию. По аналогии с LV_USE_FREETYPE/LV_USE_LIBPNG в исходниках LVGL,
+внешние includes и обращения к API исключаются препроцессором при OFF.
+Алгоритмы декодирования/растеризации не менялись, LVGL не изменена.
+find_package и link выполняются только для включённого backend; определения
+0/1 передаются через PUBLIC usage requirements цели lacon.
+
+Без FreeType файловый Font остаётся невалидным, но bitmap-конструктор, метрики,
+распаковка, Label и текстовые виджеты работают. Деструктор освобождает bitmap
+scratch независимо от опции. Без PNG load_png/decode_png возвращают nullptr;
+DrawBuffer/Image и изображения из памяти не зависят от libpng. Публичный API
+сохранён, включая Python-модуль; новых backend/абстракций/файлов не добавлено.
+
+CMake исключает только зависимые примеры: label и TTF SDL/extra требуют FreeType,
+png требует PNG, button требует оба. sdl_example без шрифта, bitmap_font,
+lacon_sdl/lacon_extra и остальные независимые примеры доступны при OFF/OFF.
+Изменены CMakeLists.txt, font.cpp/.hpp, png.cpp/.hpp, README.md, extra/README.md,
+TODO.md и STATUS.md. C++ оформлен clang-format и semantic-c-cpp-spacing.
+
+Для проверки независимости опций выполнены четыре итоговые конфигурации/сборки
+ON/ON, OFF/OFF, ON/OFF, OFF/ON, без предупреждений. ON/ON и OFF/OFF включали SDL,
+extra и Python. Первичная конфигурация Python 3.11 остановилась из-за отсутствующих
+development-заголовков на машине; повторена с установленным Python 3.6 и его
+заголовками без изменений в логике поиска Python проекта.
+
+Прошли: OFF/OFF SDL bitmap_font и sdl_example (dummy), RAM image; ON/OFF Label;
+OFF/ON PNG; ON/ON SDL Button. Python OFF/OFF импортируется, Font.valid() возвращает
+false, load_png — None. Отдельная временная C++ проверка линковалась с liblacon.a
+без FreeType/PNG, подтвердила invalid Font, неизменность Glyph при ошибке и nullptr
+от обеих PNG-функций. nm не обнаружил FT_/png_ undefined symbols в OFF/OFF архиве.
+Тестовой инфраструктуры не добавлено, сборки и проверки находятся в /tmp.
+git diff --check чистый. Коммит и push не выполнялись; блок готов к ревью.
+
+Разработчик принял опциональные FreeType/PNG и поручил зафиксировать изменения.
+При фиксации исходники не менялись, повторные сборки и проверки не выполнялись.
+LVGL чистая, HEAD совпадает с gitlink. Следующие задачи не начинались,
+push не выполнялся.

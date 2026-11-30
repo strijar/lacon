@@ -10,6 +10,7 @@ namespace lacon {
 // Caller owns the returned DrawBuffer and deletes it after all Image bindings and
 // queued tasks have ended. No cache, retained file handle or retained input bytes.
 // nullptr on invalid input, I/O/decode failure, unsupported size or allocation failure.
+// With LACON_USE_PNG=0 both functions return nullptr without allocating.
 // libpng performs its own temporary allocations during these explicit load calls.
 
 DrawBuffer *load_png(const char *path) noexcept;

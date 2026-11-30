@@ -14,13 +14,17 @@
  */
 
 #include "font.hpp"
+
+#if LACON_USE_FREETYPE
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include <climits>
+#endif
 
 namespace lacon {
 
 Font::Font(const char *path, uint32_t pixel_size) noexcept {
+#if LACON_USE_FREETYPE
     // Bound resource requests; this is a font pixel size, not an Object size.
 
     if (!path || !*path || pixel_size == 0 || pixel_size > 4096)
@@ -46,16 +50,22 @@ Font::Font(const char *path, uint32_t pixel_size) noexcept {
         FT_Done_Face(face_);
         face_ = nullptr;
     }
+#else
+    (void) path;
+    (void) pixel_size;
+#endif
 }
 
 Font::~Font() noexcept {
     delete[] bitmap_buffer_;
 
+#if LACON_USE_FREETYPE
     if (face_)
         FT_Done_Face(face_);
 
     if (library_)
         FT_Done_FreeType(library_);
+#endif
 }
 
 bool Font::glyph(uint32_t codepoint, uint32_t next, Glyph &result, bool rasterize) const noexcept {
@@ -65,6 +75,7 @@ bool Font::glyph(uint32_t codepoint, uint32_t next, Glyph &result, bool rasteriz
     if (bitmap_font_)
         return bitmap_glyph(codepoint, next, result, rasterize);
 
+#if LACON_USE_FREETYPE
     Glyph glyph;
 
     if (codepoint < 0x20) {
@@ -108,6 +119,9 @@ bool Font::glyph(uint32_t codepoint, uint32_t next, Glyph &result, bool rasteriz
 
     result = glyph;
     return true;
+#else
+    return false;
+#endif
 }
 
 } // namespace lacon
