@@ -322,6 +322,8 @@ OBJECT_POINTER(lacon::Keyboard)
 %ignore lacon::Object::display;
 %ignore lacon::Glyph;
 %ignore lacon::Font::glyph;
+// Compiled bitmap tables have borrowed native pointers; not a Python API.
+%ignore lacon::Font::Font(const BitmapFontData &);
 %ignore lacon::Image::source;
 %ignore lacon::DrawBuffer::data;
 %ignore lacon::DrawBuffer::pixel;

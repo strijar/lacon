@@ -29,23 +29,25 @@ bool setup_keyboard(lacon::Group &group, lacon::Object &root) noexcept {
     return true;
 }
 
-bool parse_sdl_options(int argc, char **argv, SdlOptions &options) noexcept {
-    if (argc == 2) {
-        options = { argv[1], 0 };
+bool parse_sdl_options(int argc, char **argv, SdlOptions &options, bool font_required) noexcept {
+    const int first_option = font_required ? 2 : 1;
+
+    if (argc == first_option) {
+        options = { font_required ? argv[1] : nullptr, 0 };
         return true;
     }
 
-    if (argc == 4 && std::strcmp(argv[2], "--frames") == 0) {
+    if (argc == first_option + 2 && std::strcmp(argv[first_option], "--frames") == 0) {
         char      *end = nullptr;
-        const long count = std::strtol(argv[3], &end, 10);
+        const long count = std::strtol(argv[first_option + 1], &end, 10);
 
-        if (end != argv[3] && !*end && count >= 0 && count <= 1000000) {
-            options = { argv[1], unsigned(count) };
+        if (end != argv[first_option + 1] && !*end && count >= 0 && count <= 1000000) {
+            options = { font_required ? argv[1] : nullptr, unsigned(count) };
             return true;
         }
     }
 
-    std::fprintf(stderr, "Usage: %s FONT.ttf [--frames 0..1000000]\n", argv[0]);
+    std::fprintf(stderr, "Usage: %s %s[--frames 0..1000000]\n", argv[0], font_required ? "FONT.ttf " : "");
     return false;
 }
 

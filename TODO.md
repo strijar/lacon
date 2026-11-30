@@ -14,6 +14,7 @@
 - [x] Pointer input + Button: SDL-мышь, события/состояния, безопасное удаление цели и разделение SDL-вывода/ввода и общий интерфейс EventLoop — реализация принята.
 - [x] Image из памяти: borrowed DrawBuffer, RGB888/XRGB8888/ARGB8888, native-size center, clipping, opacity, draw task и software renderer — реализация принята. PNG/файлы и трансформации не входят в блок.
 - [x] PNG из файла и памяти через libpng в owned DrawBuffer, PNG-значок в примере Button — реализация принята.
+- [x] Растровые шрифты LVGL — реализация принята: cmap, кернинг, plain/RLE, A8; данные Montserrat 28 compressed только в SDL-примере.
 - [ ] Image: трансформации и recolor — отложены до отдельного задания.
 - [x] Первый эксперимент Python/SWIG: генерация из заголовков, Object/Button/Label, геометрия, UTF-8, Python-наследование и удержание дерева — принят.
 - [x] Python Button: SDL-окно/мышь, local styles, Font/PNG, Python callbacks, stop/вложенность/исключения, удержание ресурсов — реализация принята.

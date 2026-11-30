@@ -20,9 +20,10 @@ struct SdlOptions {
     unsigned    frame_limit = 0; // Zero: until close/Escape.
 };
 
-// FONT.ttf [--frames 0..1000000]. Prints usage on invalid arguments.
+// FONT.ttf [--frames 0..1000000]. With font_required=false: [--frames N].
+// Prints usage on invalid arguments.
 
-bool parse_sdl_options(int argc, char **argv, SdlOptions &options) noexcept;
+bool parse_sdl_options(int argc, char **argv, SdlOptions &options, bool font_required = true) noexcept;
 
 // Borrows the ready scene. Owns only example output/input resources on the stack.
 // Optional update runs before refresh with SDL milliseconds; false reports failure.

@@ -65,7 +65,7 @@ receiver нельзя обращаться к его полям, включая 
 Для сборки теперь требуется FreeType development package (например, `libfreetype6-dev`).
 CMake находит системную библиотеку через `find_package(Freetype REQUIRED)`;
 исходники FreeType и шрифты в репозиторий не копируются. Проверено с FreeType 2.10.4.
-Оригинальный bitmap-формат LVGL не поддерживается.
+Растровый формат LVGL fmt_txt поддерживается отдельным конструктором `Font`; см. раздел «Растровые шрифты LVGL» ниже.
 
 `Font(font_path, 24)` владеет FreeType face фиксированного размера; после создания
 нужно проверить `valid()`. `Label::set_font(font)` заимствует ресурс, поэтому Font
@@ -1089,7 +1089,7 @@ PYTHONPATH="$lacon_build_dir/python" python3 examples/python/spinbox.py /path/to
 ячейки, ширины столбцов, расчёт высоты строк по тексту, merge-right/crop,
 рисование и выбор с прокруткой. Ячейки не являются дочерними Object.
 По умолчанию таблица пустая, новые столбцы имеют ширину 100 px, ввод прокрутки
-разрешён по обеим осям. Для текста требуется FreeType `Font`.
+разрешён по обеим осям. Для текста требуется `Font` (FreeType или растровые таблицы).
 
 - `set_dimensions(rows, columns)`, `set_row_count`, `set_column_count`,
   `set_column_width`; getters `row_count`, `column_count`, `column_width`, `row_height`.
@@ -1443,3 +1443,56 @@ SDL_VIDEODRIVER=dummy ./build/timers /path/to/font.ttf --frames 360
 В окне видны импульсы каждые 250 мс и пять вызовов с периодом 1 с; кнопки управляют
 pause/resume, ready, reset и повторным запуском конечного таймера. Закрытие окна
 или Ctrl+Q завершает общий цикл; Escape используется клавиатурой для Cancel.
+
+
+## Растровые шрифты LVGL
+
+`font/bitmap_font.hpp` описывает таблицы формата LVGL `fmt_txt` нативными C++
+структурами. `Font font(data)` принимает `const BitmapFontData &`; остальные
+потребители (`Label`, `Textarea`, таблицы, стили и draw tasks) используют прежний
+`Font`. Растровые данные не масштабируются: размер задан при генерации шрифта.
+
+Поддержаны четыре cmap (`Format0Tiny/Full`, `SparseTiny/Full`), парный кернинг с
+8/16-битными ID и классовый кернинг, advance/scale в fixed-point LVGL. Plain
+bitmap: 1/2/4/8 bpp, непрерывная битовая упаковка либо выравнивание строк
+0/1/4/8/16/32/64 байта. Compressed: 2/3/4 bpp, RLE с XOR-prefilter или без него.
+Все варианты преобразуются в A8 для существующего software renderer; пороги,
+clipping, opacity и baseline не меняются. Неизвестный символ пропускается с нулевой
+шириной, как LVGL без placeholders. Tab использует двойной advance пробела;
+остальные управляющие символы имеют нулевые метрики. Отрицательный итоговый
+advance отклоняется; обычные таблицы конвертера должны давать неотрицательный шаг.
+
+`BitmapFontData` и все массивы заимствуются и должны оставаться неизменными
+до уничтожения `Font`. Приложение гарантирует реальные длины массивов, указанные
+в описании. Glyph 0 зарезервирован, bitmap_index возрастают нестрого; размер
+данных глифа ограничен следующим индексом или общим bitmap_size для последнего.
+Конструктор проверяет метаданные, выделяет один буфер для максимального глифа
+(A8 плюс две строки для compressed) и сообщает отказ через `valid()`. Вызовы
+`glyph()`, включая распаковку, больше не выделяют память. Обрезанный compressed
+поток даёт false из `glyph()` без изменения выходного Glyph; прежняя borrowed
+маска после нового вызова уже недействительна. Запрос метрик не распаковывает
+bitmap. Срок жизни маски, однотредность и срок жизни самого Font относительно
+виджетов/задач остаются прежними.
+
+Чтобы перенести шрифт, сгенерированный `lv_font_conv`, сохраните байты bitmap,
+метрики, cmap и кернинг; замените объявления LVGL нативными структурами:
+`BitmapGlyph`, `FontCmap`, `FontKernPairs`/`FontKernClasses`. В `BitmapFontData`
+явно задаются размеры массивов, line_height/base_line и формат. Пример
+`examples/bitmap_font/montserrat_28.cpp` показывает эту адаптацию. Это поддержка
+табличного формата, а не ABI-совместимость с `lv_font_t`: оригинальные LVGL
+заголовки, callbacks и линковка не нужны. Загрузчик .bin, fallback, subpixel,
+font manager и Python-доступ к сырым таблицам не добавлены. FreeType остаётся
+зависимостью общей сборки; этот конструктор его не инициализирует.
+
+В библиотеке нет встроенных шрифтов. Единственный демонстрационный шрифт —
+`lv_font_montserrat_28_compressed.c` из поставки LVGL 9.5 — включён только в
+executable `bitmap_font`. Bitmap, cmap, метрики и кернинг сохранены; рядом находятся
+лицензии Montserrat и Font Awesome 5. Пример показывает текст, значки, wrap/clip и
+переключение opacity без внешнего TTF-файла:
+
+```sh
+cmake -S . -B build -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build build
+./build/bitmap_font
+SDL_VIDEODRIVER=dummy ./build/bitmap_font --frames 30
+```

@@ -49,6 +49,8 @@ Font::Font(const char *path, uint32_t pixel_size) noexcept {
 }
 
 Font::~Font() noexcept {
+    delete[] bitmap_buffer_;
+
     if (face_)
         FT_Done_Face(face_);
 
@@ -59,6 +61,9 @@ Font::~Font() noexcept {
 bool Font::glyph(uint32_t codepoint, uint32_t next, Glyph &result, bool rasterize) const noexcept {
     if (!valid())
         return false;
+
+    if (bitmap_font_)
+        return bitmap_glyph(codepoint, next, result, rasterize);
 
     Glyph glyph;
 

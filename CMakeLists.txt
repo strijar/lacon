@@ -36,6 +36,7 @@ add_library(lacon STATIC
     src/draw/draw_gradient.cpp
     src/draw/draw_label.cpp
     src/font/font.cpp
+    src/font/bitmap_font.cpp
     src/widgets/label.cpp
     src/widgets/image.cpp
     src/widgets/dropdown.cpp
@@ -128,6 +129,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
         target_link_libraries(spectrum PRIVATE lacon_extra lacon_example_sdl)
         target_compile_options(spectrum PRIVATE -Wall -Wextra -Wpedantic)
     endif()
+
+    add_executable(bitmap_font examples/bitmap_font/main.cpp examples/bitmap_font/montserrat_28.cpp)
+    target_link_libraries(bitmap_font PRIVATE lacon_example_sdl)
+    target_compile_options(bitmap_font PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(timers examples/timers/main.cpp)
     target_link_libraries(timers PRIVATE lacon_example_sdl)
