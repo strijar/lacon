@@ -171,10 +171,14 @@ bool Object::scroll_step(int32_t dx, int32_t dy) noexcept {
 }
 
 bool Object::draw_scrollbars(Layer &layer) const noexcept {
+    // Like LVGL, reject disabled scrolling before looking up scrollbar styles.
+    if (scroll_direction_ == ScrollDirection::None)
+        return true;
+
     const int32_t thickness = style_value(StyleProperty::Width, Part::Scrollbar).number;
     const int32_t opacity = style_value(StyleProperty::BgOpacity, Part::Scrollbar).number;
 
-    if (thickness <= 0 || opacity <= 2 || scroll_direction_ == ScrollDirection::None)
+    if (thickness <= 0 || opacity <= 2)
         return true;
 
     if (thickness > coord_max || thickness > width() || thickness > height())

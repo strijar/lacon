@@ -103,8 +103,6 @@ int32_t Object::content_space(BorderSide side) const noexcept {
 bool Object::draw_border(Layer &layer) const noexcept {
     BorderDescriptor descriptor;
 
-    descriptor.color = style_value(StyleProperty::BorderColor).color;
-    descriptor.opacity = uint8_t(clamp(style_value(StyleProperty::BorderOpacity).number, 0, 255));
     descriptor.width = style_value(StyleProperty::BorderWidth).number;
     descriptor.radius = style_value(StyleProperty::Radius).number;
 
@@ -114,6 +112,13 @@ bool Object::draw_border(Layer &layer) const noexcept {
         return false;
 
     descriptor.sides = BorderSide(sides);
+
+    // LVGL skips border appearance lookup at zero width. Keep Layer validation.
+    if (!descriptor.width)
+        return area().empty() || layer.border(coords_, descriptor);
+
+    descriptor.color = style_value(StyleProperty::BorderColor).color;
+    descriptor.opacity = uint8_t(clamp(style_value(StyleProperty::BorderOpacity).number, 0, 255));
 
     const uint8_t opacity = draw_opacity();
 
