@@ -60,8 +60,8 @@ SdlWindow::~SdlWindow() noexcept {
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
-bool SdlWindow::flush(const Area &area, const DrawBuffer &buffer) noexcept {
-    if (!valid() || closed_ || buffer.width() != width_ || buffer.height() != height_ ||
+bool SdlWindow::flush(const Area &area, const DrawBuffer &buffer, Point buffer_origin) noexcept {
+    if (!valid() || closed_ || buffer.empty() ||
         (buffer.format() != ColorFormat::XRGB8888 && buffer.format() != ColorFormat::ARGB8888) ||
         buffer.stride() > size_t(INT_MAX) || area.empty())
         return false;
@@ -71,12 +71,15 @@ bool SdlWindow::flush(const Area &area, const DrawBuffer &buffer) noexcept {
     if (!bounds.contains(area))
         return false;
 
-    if (!uploaded_ && (area.x1 != 0 || area.y1 != 0 || area.x2 != bounds.x2 || area.y2 != bounds.y2))
+    const int64_t x = int64_t(area.x1) - buffer_origin.x;
+    const int64_t y = int64_t(area.y1) - buffer_origin.y;
+
+    if (x < 0 || y < 0 || x + area.width() > buffer.width() || y + area.height() > buffer.height())
         return false;
 
     const SDL_Rect rectangle { area.x1, area.y1, area.width(), area.height() };
 
-    if (SDL_UpdateTexture(texture_, &rectangle, buffer.pixel(uint32_t(area.x1), uint32_t(area.y1)), int(buffer.stride())) != 0)
+    if (SDL_UpdateTexture(texture_, &rectangle, buffer.pixel(uint32_t(x), uint32_t(y)), int(buffer.stride())) != 0)
         return false;
 
     uploaded_ = true;

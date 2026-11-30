@@ -48,6 +48,7 @@
 - [x] Extra Waterfall — реализация принята: двойной кольцевой буфер Brass, палитра, дробный сдвиг истории, retune gate, SDL-пример в extra/examples. FFT и Python binding не входят в блок.
 - [x] Timers — реализация принята: TimerScheduler/Timer в src/core, RAII, период/повторы/pause/resume/ready/reset, SDL-пример. Python bindings и animations не входят в блок.
 - [x] Сборка: независимые опции FreeType/PNG — реализация принята; bitmap fonts и RAM images сохраняются без внешних декодеров.
+- [x] Display partial — реализация принята: независимый размер экрана, полосы по ёмкости буфера, явный buffer_origin в flush, SDL-пример без FreeType/PNG. Async/DMA и двойная буферизация не входят в блок.
 - [ ] Отдельные последующие блоки: animations, encoder, графические layers/group opacity. Image transforms/recolor отмечены выше.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 

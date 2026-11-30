@@ -82,7 +82,7 @@ static const uint8_t sample[] = {
 
 class Output : public lacon::DisplayOutput {
   public:
-    bool flush(const lacon::Area &, const lacon::DrawBuffer &) noexcept override {
+    bool flush(const lacon::Area &, const lacon::DrawBuffer &, lacon::Point) noexcept override {
         return true;
     }
 };

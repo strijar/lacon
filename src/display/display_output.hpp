@@ -11,11 +11,14 @@ class DisplayOutput {
   public:
     virtual ~DisplayOutput() noexcept = default;
 
-    // Synchronous direct-mode output. Buffer is the FULL framebuffer with stride;
-    // area is an absolute inclusive dirty rectangle. Read/copy before returning.
-    // false requests a retry. Do not retain area or modify buffer. No exceptions.
+    // Synchronous output: area is the inclusive screen rectangle to transfer.
+    // buffer_origin is the screen coordinate of buffer pixel (0,0). Read area
+    // from buffer.pixel(area.x1-origin.x, area.y1-origin.y), honoring stride.
+    // Direct: full framebuffer, origin (0,0). Partial: strip, origin=area top-left.
+    // Consume/copy before returning: partial storage is reused by the next flush.
+    // Do not retain either reference. false requests full-screen retry.
 
-    virtual bool flush(const Area &area, const DrawBuffer &buffer) noexcept = 0;
+    virtual bool flush(const Area &area, const DrawBuffer &buffer, Point buffer_origin = {}) noexcept = 0;
 };
 
 } // namespace lacon

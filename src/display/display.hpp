@@ -18,6 +18,14 @@ class Display {
     // No allocation. Invalid buffer/root => !valid(), no attachment.
 
     Display(Object &root, DrawBuffer &buffer, DisplayOutput &output) noexcept;
+
+    // Partial mode: independent screen size. Reuses storage as tightly packed
+    // horizontal strips, sized by capacity / (dirty width * bytes_per_pixel).
+    // Capacity must hold at least one full screen row; no horizontal tiling.
+    // The supplied DrawBuffer metadata stays unchanged; pixels are scratch only.
+    // on_draw may run several times per refresh and must not mutate scene state.
+
+    Display(Object &root, DrawBuffer &buffer, DisplayOutput &output, Size screen_size) noexcept;
     ~Display() noexcept;
     Display(const Display &) = delete;
     Display &operator=(const Display &) = delete;
@@ -30,6 +38,10 @@ class Display {
 
     Area bounds() const noexcept {
         return bounds_;
+    }
+
+    bool partial() const noexcept {
+        return partial_;
     }
 
     bool pending() const noexcept; // Dirty pixels or pending layout.
@@ -49,6 +61,8 @@ class Display {
     friend class Object;
     friend class PointerInput;
 
+    void attach_root(Object &root) noexcept;
+    bool render_area(const Area &area, DrawBuffer &buffer, Point origin) noexcept;
     void detach_root() noexcept;
     bool draw_tree(const Object &object, Layer &layer, const Area &clip) noexcept;
 
@@ -60,6 +74,7 @@ class Display {
     Area                      dirty_[dirty_capacity];
     unsigned                  dirty_count_ = 0;
     bool                      refreshing_ = false;
+    bool                      partial_ = false;
 };
 
 } // namespace lacon

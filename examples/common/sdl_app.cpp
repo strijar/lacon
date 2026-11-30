@@ -63,7 +63,14 @@ int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t hei
 
     SdlWindow window(title, width, height);
     Display   display(root, buffer, window);
-    Group     group;
+
+    return run_sdl(root, display, window, frame_limit, update, context);
+}
+
+int run_sdl(lacon::Object &root, lacon::Display &display, lacon::SdlWindow &window, unsigned frame_limit, bool (*update)(void *, uint32_t), void *context) noexcept {
+    using namespace lacon;
+
+    Group group;
     if (!setup_keyboard(group, root))
         return 1;
     SdlPointerInput  input(display);

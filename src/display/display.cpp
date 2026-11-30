@@ -1,5 +1,5 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
- * src/core/lv_refr.c (lv_inv_area, lv_refr_join_area, lv_obj_redraw, direct refresh/flush). */
+ * src/core/lv_refr.c (lv_inv_area, lv_refr_join_area, lv_obj_redraw, direct/partial refresh, get_max_row, refr_area/flush). */
 /*
  * MIT licence
  * Copyright (c) 2025 LVGL Kft
@@ -24,6 +24,23 @@ Display::Display(Object &root, DrawBuffer &buffer, DisplayOutput &output) noexce
         return;
 
     bounds_ = layer.bounds();
+    attach_root(root);
+}
+
+Display::Display(Object &root, DrawBuffer &buffer, DisplayOutput &output, Size screen_size) noexcept
+    : buffer_(buffer), output_(output), partial_(true) {
+    Layer layer(buffer);
+
+    if (!layer.valid() || root.parent_ || root.display_ || screen_size.width <= 0 ||
+        screen_size.height <= 0 || screen_size.width > coord_max || screen_size.height > coord_max ||
+        uint64_t(screen_size.width) * bytes_per_pixel(buffer.format()) > buffer.capacity())
+        return;
+
+    bounds_ = Area::from_position_size({}, screen_size);
+    attach_root(root);
+}
+
+void Display::attach_root(Object &root) noexcept {
     root_ = &root;
     root.display_ = this;
     invalidate();
@@ -104,6 +121,20 @@ bool Display::draw_tree(const Object &object, Layer &layer, const Area &clip) no
     return object.draw_scrollbars(layer);
 }
 
+bool Display::render_area(const Area &area, DrawBuffer &buffer, Point origin) noexcept {
+    Layer layer(buffer, origin);
+    bool  success = layer.set_clip(area) && layer.fill(area, { Color {}, 255 });
+
+    if (success && root_)
+        success = draw_tree(*root_, layer, area);
+    if (success)
+        success = render_software(layer);
+    if (success)
+        success = output_.flush(area, buffer, origin);
+
+    return success;
+}
+
 bool Display::refresh() noexcept {
     if (!valid() || refreshing_)
         return false;
@@ -146,15 +177,27 @@ bool Display::refresh() noexcept {
         if (joined[i])
             continue;
 
-        Layer layer(buffer_);
-        bool  success = layer.set_clip(areas[i]) && layer.fill(areas[i], { Color {}, 255 });
+        bool success = true;
 
-        if (success && root_)
-            success = draw_tree(*root_, layer, areas[i]);
-        if (success)
-            success = render_software(layer);
-        if (success)
-            success = output_.flush(areas[i], buffer_);
+        if (!partial_) {
+            success = render_area(areas[i], buffer_, {});
+        } else {
+            // LVGL get_max_row/refr_area: fit full dirty-width rows in capacity.
+            const size_t stride = size_t(areas[i].width()) * bytes_per_pixel(buffer_.format());
+            const size_t max_rows = buffer_.capacity() / stride;
+
+            for (int32_t y = areas[i].y1; y <= areas[i].y2 && success;) {
+                const size_t   remaining = size_t(areas[i].y2 - y) + 1;
+                const uint32_t rows = uint32_t(max_rows < remaining ? max_rows : remaining);
+                const Area     part { areas[i].x1, y, areas[i].x2, y + int32_t(rows) - 1 };
+                DrawBuffer     view;
+
+                success = view.attach(buffer_.data(), buffer_.capacity(), uint32_t(part.width()), rows, buffer_.format(), stride) &&
+                          render_area(part, view, { part.x1, part.y1 });
+                y += int32_t(rows);
+            }
+        }
+
         if (!success) {
             refreshing_ = false;
             invalidate();

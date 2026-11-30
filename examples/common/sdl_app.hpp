@@ -7,6 +7,8 @@ namespace lacon {
 
 class Object;
 class Group;
+class Display;
+class SdlWindow;
 }
 
 namespace examples {
@@ -31,6 +33,9 @@ bool parse_sdl_options(int argc, char **argv, SdlOptions &options, bool font_req
 // Returns 0 on close/frame limit, 1 on initialization/update/refresh/present failure.
 
 int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t height, unsigned frame_limit = 0, bool (*update)(void *, uint32_t) = nullptr, void *context = nullptr) noexcept;
+
+// Same input/event loop with a caller-owned Display/window (e.g. partial mode).
+int run_sdl(lacon::Object &root, lacon::Display &display, lacon::SdlWindow &window, unsigned frame_limit = 0, bool (*update)(void *, uint32_t) = nullptr, void *context = nullptr) noexcept;
 
 } // namespace examples
 #endif

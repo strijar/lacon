@@ -1410,3 +1410,50 @@ git diff --check чистый. Коммит и push не выполнялись;
 При фиксации исходники не менялись, повторные сборки и проверки не выполнялись.
 LVGL чистая, HEAD совпадает с gitlink. Следующие задачи не начинались,
 push не выполнялся.
+
+## Partial Display — реализация для ревью
+
+Изучены LVGL src/core/lv_refr.c: refr_invalid_areas, get_max_row, refr_area,
+layer_reshape_draw_buf и draw_buf_flush. Сохранены объединение dirty rectangles,
+разбиение по Y на полосы ширины повреждения, расчёт числа строк из ёмкости и
+абсолютные координаты Layer. Отказались от async/DMA, второго буфера, rotation и
+округляющих callbacks. LVGL не менялась, новые алгоритмы растеризации не добавлены.
+
+Display(root, buffer, output, Size) включает partial; старый конструктор сохраняет
+direct. Конструктор проверяет размер экрана и ёмкость хотя бы одной полной строки.
+Полосы используют стековый borrowed DrawBuffer и Layer с origin полосы, не меняя
+метаданные исходного буфера. Создание Display/представлений памяти не аллоцирует.
+Scratch переиспользуется после синхронного flush. Root geometry остаётся явной.
+При отказе draw/flush сохраняется полный экран на retry, инвалидации из flush —
+на следующий refresh. Методы bounds/partial доступны также через SWIG.
+
+DisplayOutput::flush получил третий аргумент Point buffer_origin: direct (0,0),
+partial — начало полосы. Это явное изменение API драйверов; нужно учитывать origin
+и stride при чтении пикселей. SDL поддерживает первые частичные загрузки текстуры
+и проверяет границы source/destination. present вызывается после полного refresh.
+Адаптированы output-примеры Display/Label/Image/PNG. В общем SDL-помощнике добавлена
+перегрузка цикла с готовыми Display/SdlWindow; прежние вызовы сохранены.
+
+Создан examples/partial_display/main.cpp: bitmap-шрифт из существующего примера,
+экран 840×460, буфер 280×39 (13 полных экранных строк), кнопка opacity для частичной
+инвалидации. Изменены CMakeLists.txt, display.cpp/.hpp, display_output.hpp,
+sdl_window.cpp/.hpp, examples/common/sdl_app.cpp/.hpp, перечисленные output-примеры,
+README.md и TODO.md. Новых файлов renderer или инфраструктуры тестов нет.
+
+Итоговые полные SDL+Python+extra сборки ON/ON и OFF/OFF прошли без предупреждений.
+Новый partial_display (без FreeType/PNG), старые Display и SDL Button запущены.
+Просмотрен кадр partial-примера. Временные проверки подтвердили побайтное совпадение
+с direct для RGB888/XRGB8888/ARGB8888, одной строки, остаточной полосы, padded stride,
+буфера больше экрана, узких/nonzero-origin dirty areas, градиента/скруглений/линии.
+Сравнение сцены с bitmap-текстом до и после Clicked/opacity также совпало.
+Проверены отсутствие flush при чистом экране, сохранение метаданных буфера,
+инвалидация из flush, запрет reentry, отказ flush и полный retry, неверные размеры.
+Python-перегрузка с Size прошла refresh/present и закрытие ресурсов; временный
+скрипт повторён после исправления его cleanup: Object.destroy вместо close.
+C++ оформлен clang-format и semantic-c-cpp-spacing; git diff --check чистый.
+Коммит и push не выполнялись; блок готов к ревью.
+
+Разработчик принял partial Display и поручил зафиксировать реализацию, изменения
+интерфейса вывода, SDL-пример и документацию. При фиксации исходники не менялись,
+повторные сборки и проверки не выполнялись. LVGL чистая, HEAD совпадает с gitlink.
+Следующие задачи не начинались, push не выполнялся.

@@ -9,7 +9,7 @@ struct Output : lacon::DisplayOutput {
     lacon::Area last;
     bool        fail = false;
 
-    bool flush(const lacon::Area &area, const lacon::DrawBuffer &buffer) noexcept override {
+    bool flush(const lacon::Area &area, const lacon::DrawBuffer &buffer, lacon::Point) noexcept override {
         ++calls;
         last = area;
         std::printf("flush (%ld,%ld)..(%ld,%ld), stride=%zu\n", long(area.x1), long(area.y1), long(area.x2), long(area.y2), buffer.stride());

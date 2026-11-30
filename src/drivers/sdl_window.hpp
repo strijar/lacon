@@ -32,11 +32,11 @@ class SdlWindow : public DisplayOutput {
     }
 
     // This window must outlive Display.
-    // XRGB8888/straight ARGB8888, matching dimensions. Upload only dirty area,
-    // using the FULL buffer pitch. First upload must cover the entire window.
+    // XRGB8888/straight ARGB8888, direct or partial buffer with explicit origin.
+    // Uploads area using buffer stride. First refresh may consist of many strips.
     // Does not present: call present() once AFTER a successful Display::refresh().
 
-    bool flush(const Area &area, const DrawBuffer &buffer) noexcept override;
+    bool flush(const Area &area, const DrawBuffer &buffer, Point buffer_origin = {}) noexcept override;
     bool present() noexcept; // Copies completed texture, without alpha blending.
 
     bool closed() const noexcept {

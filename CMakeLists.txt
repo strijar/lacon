@@ -145,6 +145,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
         target_compile_options(spectrum PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 
+    add_executable(partial_display examples/partial_display/main.cpp examples/bitmap_font/montserrat_28.cpp)
+    target_link_libraries(partial_display PRIVATE lacon_example_sdl)
+    target_compile_options(partial_display PRIVATE -Wall -Wextra -Wpedantic)
+
     add_executable(bitmap_font examples/bitmap_font/main.cpp examples/bitmap_font/montserrat_28.cpp)
     target_link_libraries(bitmap_font PRIVATE lacon_example_sdl)
     target_compile_options(bitmap_font PRIVATE -Wall -Wextra -Wpedantic)

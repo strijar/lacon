@@ -6,10 +6,9 @@
 
 class Output : public lacon::DisplayOutput {
   public:
-
     unsigned flushes = 0;
 
-    bool     flush(const lacon::Area &, const lacon::DrawBuffer &) noexcept override {
+    bool flush(const lacon::Area &, const lacon::DrawBuffer &, lacon::Point) noexcept override {
         ++flushes;
         return true;
     }
