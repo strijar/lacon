@@ -45,7 +45,8 @@
 - [x] Draw: наклонные линии — реализация принята; маски/AA/коррекция толщины LVGL, clipping, opacity, SDL-примеры C++/Python; C++ polyline одной задачей и ARM-сравнение с отдельными отрезками. Пунктир и круглые окончания не входят в блок.
 - [x] Extra Spectrum — реализация принята: адаптация Brass, polyline, заполнение, peak hold/decay/scroll, стили частей, SDL-пример в extra/examples. FFT и Python binding не входят в блок.
 - [x] Extra Waterfall — реализация принята: двойной кольцевой буфер Brass, палитра, дробный сдвиг истории, retune gate, SDL-пример в extra/examples. FFT и Python binding не входят в блок.
-- [ ] Отдельные последующие блоки: timers/animations, encoder, графические layers/group opacity. Image transforms/recolor отмечены выше.
+- [x] Timers — реализация принята: TimerScheduler/Timer в src/core, RAII, период/повторы/pause/resume/ready/reset, SDL-пример. Python bindings и animations не входят в блок.
+- [ ] Отдельные последующие блоки: animations, encoder, графические layers/group opacity. Image transforms/recolor отмечены выше.
 - [ ] Остальные подсистемы по REQUIREMENTS.md — отдельными согласованными задачами.
 
 ## Первое задание (только после явного разрешения)

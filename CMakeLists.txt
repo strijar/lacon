@@ -17,6 +17,7 @@ add_library(lacon STATIC
     src/core/group.cpp
     src/input/keyboard_input.cpp
     src/core/event.cpp
+    src/core/timer.cpp
     src/core/area.cpp
     src/core/color.cpp
     src/core/math.cpp
@@ -127,6 +128,10 @@ if(LACON_BUILD_SDL_EXAMPLE)
         target_link_libraries(spectrum PRIVATE lacon_extra lacon_example_sdl)
         target_compile_options(spectrum PRIVATE -Wall -Wextra -Wpedantic)
     endif()
+
+    add_executable(timers examples/timers/main.cpp)
+    target_link_libraries(timers PRIVATE lacon_example_sdl)
+    target_compile_options(timers PRIVATE -Wall -Wextra -Wpedantic)
 
     add_executable(lines examples/lines/main.cpp)
     target_link_libraries(lines PRIVATE lacon_example_sdl)
