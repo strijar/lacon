@@ -109,11 +109,12 @@ void blend_fill(DrawBuffer &buffer, const Area &bounds, const DrawTask &task, Co
 
     const uint16_t color16 = color.to_rgb565();
     const uint8_t  alpha = opacity >= 253 ? 255 : opacity;
+    const int32_t  width = clip.width();
 
     for (int32_t y = clip.y1; y <= clip.y2; ++y) {
         uint8_t *pixel = buffer.pixel(uint32_t(clip.x1 - bounds.x1), uint32_t(y - bounds.y1));
 
-        for (int32_t x = 0; x < clip.width(); ++x)
+        for (int32_t x = 0; x < width; ++x)
             solid_pixel(pixel + size_t(x) * 2, color16, alpha);
     }
 }

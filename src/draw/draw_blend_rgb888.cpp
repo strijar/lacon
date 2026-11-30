@@ -134,11 +134,12 @@ void blend_fill(DrawBuffer &buffer, const Area &bounds, const DrawTask &task, Co
     const uint32_t y = uint32_t(clipped.y1 - bounds.y1);
     const uint8_t  pixel_bytes = bytes_per_pixel(buffer.format());
     const bool     argb = buffer.format() == ColorFormat::ARGB8888;
+    const int32_t  width = clipped.width();
 
     for (int32_t row = 0; row < clipped.height(); ++row) {
         uint8_t *pixel = buffer.pixel(x, y + uint32_t(row));
 
-        for (int32_t column = 0; column < clipped.width(); ++column) {
+        for (int32_t column = 0; column < width; ++column) {
             if (opacity >= 253) {
                 pixel[0] = color.blue;
                 pixel[1] = color.green;
