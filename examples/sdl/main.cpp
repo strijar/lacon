@@ -1,3 +1,4 @@
+#include "draw/draw.hpp"
 #include "drivers/sdl_window.hpp"
 #include "drivers/sdl_event_loop.hpp"
 #include "display/display.hpp"
@@ -61,12 +62,14 @@ int main(int argc, char **argv) {
     unsigned frame_limit = 0; // Interactive by default; finite mode for headless runs.
 
     const char *font_path = nullptr;
+
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--font") == 0 && i + 1 < argc) {
             font_path = argv[++i];
         } else if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
             char      *end = nullptr;
             const long count = std::strtol(argv[++i], &end, 10);
+
             if (!end || *end || count < 1 || count > 1000000)
                 return 1;
             frame_limit = unsigned(count);
@@ -84,7 +87,7 @@ int main(int argc, char **argv) {
     DrawBuffer buffer;
     Object     root;
 
-    if (!buffer.allocate(640, 360, ColorFormat::XRGB8888, 640 * 4 + 16) ||
+    if (!buffer.allocate(640, 360, render_target_format(), 640 * bytes_per_pixel(render_target_format()) + 16) ||
         !root.set_size(640, 360) || !background(root, 0x101923))
         return 1;
 
@@ -100,6 +103,7 @@ int main(int argc, char **argv) {
 
     if (font.valid()) {
         auto *title = new (std::nothrow) Label(&root);
+
         if (!title || !title->set_position(40, 40) || !title->set_size(560, 72) ||
             !title->set_font(font) ||
             !title->set_local_style(StyleProperty::TextColor, Color::hex(0xffffff)) ||
@@ -132,12 +136,14 @@ int main(int argc, char **argv) {
             return 1;
         }
         ++frames;
+
         if (frame_limit && frames >= frame_limit)
             break;
 
         if (x >= 480 || x <= 48)
             direction = x <= 48 ? 4 : -4;
         x += direction;
+
         if (!moving->set_position(x, 132))
             return 1;
         SDL_Delay(16); // Demo pacing, not a library timer/animation subsystem.

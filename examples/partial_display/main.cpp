@@ -1,3 +1,4 @@
+#include "draw/draw.hpp"
 #include "common/sdl_app.hpp"
 #include "../bitmap_font/demo_font.hpp"
 #include "display/display.hpp"
@@ -90,7 +91,7 @@ int main(int argc, char **argv) {
 
     DrawBuffer buffer;
 
-    if (!buffer.allocate(280, 39, ColorFormat::XRGB8888))
+    if (!buffer.allocate(280, 39, render_target_format()))
         return 1;
 
     SdlWindow window("Lacon / Partial Display", 840, 460);

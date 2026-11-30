@@ -15,7 +15,18 @@ if(LACON_USE_PNG)
     find_package(PNG 1.6 REQUIRED)
 endif()
 
+set(LACON_RENDER_TARGET "RGB888" CACHE STRING "Software render target: RGB888 or RGB565")
+set_property(CACHE LACON_RENDER_TARGET PROPERTY STRINGS RGB888 RGB565)
+if(LACON_RENDER_TARGET STREQUAL "RGB888")
+    set(lacon_blend_source src/draw/draw_blend_rgb888.cpp)
+elseif(LACON_RENDER_TARGET STREQUAL "RGB565")
+    set(lacon_blend_source src/draw/draw_blend_rgb565.cpp)
+else()
+    message(FATAL_ERROR "LACON_RENDER_TARGET must be RGB888 or RGB565")
+endif()
+
 add_library(lacon STATIC
+    ${lacon_blend_source}
     src/core/object.cpp
     src/core/object_layout.cpp
     src/core/object_scroll.cpp
@@ -105,13 +116,17 @@ add_executable(draw_buffer examples/draw_buffer/main.cpp)
 target_link_libraries(draw_buffer PRIVATE lacon)
 target_compile_options(draw_buffer PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(draw examples/draw/main.cpp)
-target_link_libraries(draw PRIVATE lacon)
-target_compile_options(draw PRIVATE -Wall -Wextra -Wpedantic)
+if(LACON_RENDER_TARGET STREQUAL "RGB888")
+    add_executable(draw examples/draw/main.cpp)
+    target_link_libraries(draw PRIVATE lacon)
+    target_compile_options(draw PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
-add_executable(display examples/display/main.cpp)
-target_link_libraries(display PRIVATE lacon)
-target_compile_options(display PRIVATE -Wall -Wextra -Wpedantic)
+if(LACON_RENDER_TARGET STREQUAL "RGB888")
+    add_executable(display examples/display/main.cpp)
+    target_link_libraries(display PRIVATE lacon)
+    target_compile_options(display PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 option(LACON_BUILD_SDL_EXAMPLE "Build the SDL2 window driver and visual examples" OFF)
 if(LACON_BUILD_SDL_EXAMPLE)
@@ -218,17 +233,19 @@ if(LACON_BUILD_SDL_EXAMPLE)
     endif()
 endif()
 
-if(LACON_USE_FREETYPE)
+if(LACON_USE_FREETYPE AND LACON_RENDER_TARGET STREQUAL "RGB888")
     add_executable(label examples/label/main.cpp)
     target_link_libraries(label PRIVATE lacon)
     target_compile_options(label PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-add_executable(image examples/image/main.cpp)
-target_link_libraries(image PRIVATE lacon)
-target_compile_options(image PRIVATE -Wall -Wextra -Wpedantic)
+if(LACON_RENDER_TARGET STREQUAL "RGB888")
+    add_executable(image examples/image/main.cpp)
+    target_link_libraries(image PRIVATE lacon)
+    target_compile_options(image PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
-if(LACON_USE_PNG)
+if(LACON_USE_PNG AND LACON_RENDER_TARGET STREQUAL "RGB888")
     add_executable(png examples/png/main.cpp)
     target_link_libraries(png PRIVATE lacon)
     target_compile_options(png PRIVATE -Wall -Wextra -Wpedantic)

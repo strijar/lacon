@@ -1543,7 +1543,7 @@ SDL2 остаётся отдельной зависимостью только �
 ```cpp
 DrawBuffer buffer;
 // Проверять результаты allocate/set_size/valid/refresh в приложении.
-buffer.allocate(280, 39, ColorFormat::XRGB8888);
+buffer.allocate(280, 39, render_target_format());
 root.set_size(840, 460);
 Display display(root, buffer, output, Size {840, 460});
 ```
@@ -1595,3 +1595,45 @@ cmake --build build-minimal -j2
 
 Та же перегрузка доступна из Python через `Display(root, buffer, output, size)`;
 `size` — объект `Size` с заполненными width/height. Правила удержания ресурсов прежние.
+
+## Выбор формата render target
+
+По умолчанию `LACON_RENDER_TARGET=RGB888`: сохранены назначения RGB888,
+XRGB8888 и straight-alpha ARGB8888. Для 16-битного устройства:
+
+```sh
+cmake -S . -B build-rgb565 -DLACON_RENDER_TARGET=RGB565 -DLACON_BUILD_SDL_EXAMPLE=ON
+cmake --build build-rgb565 -j
+./build-rgb565/partial_display
+```
+
+`LACON_USE_FREETYPE=OFF` и `LACON_USE_PNG=OFF` можно сочетать с любым target;
+`partial_display` использует встроенный bitmap font и работает без них.
+
+В библиотеку входит только выбранная реализация смешивания. Общие draw tasks,
+маски, линии, текст и градиенты используют её без виртуального вызова.
+В RGB565-конфигурации `Layer`/`Display` отвергают другие форматы назначения.
+`DrawBuffer` по-прежнему может хранить все объявленные форматы.
+
+```cpp
+DrawBuffer buffer;
+if (!buffer.allocate(width, height, render_target_format()))
+    return false;
+```
+
+`render_target_format()` из `draw/draw.hpp` возвращает RGB565 либо XRGB8888
+(предпочтительный формат семейства RGB888). `render_target_supported(format)`
+проверяет допустимость назначения. Эти функции доступны и в Python.
+SDL-примеры выбирают формат автоматически; RGB565 загружается в SDL-текстуру
+без промежуточного полноэкранного буфера Lacon.
+
+RGB565 хранится как native-endian 16-битное слово, без перестановки байтов.
+Сохранены округления LVGL для solid/A8 и RGB/ARGB-изображений; dithering,
+SIMD и alpha-канал назначения не добавлены. Источники Image остаются
+RGB888/XRGB8888/straight-alpha ARGB8888 независимо от render target:
+PNG декодируется в ARGB8888 и смешивается непосредственно в RGB565.
+RGB565 как формат изображения-источника пока не поддержан.
+
+Прежние консольные примеры `draw`, `display`, `image`, `label`, `png` проверяют
+конкретные 24/32-битные значения и собираются только с RGB888.
+Визуальные SDL-примеры работают в обеих конфигурациях.

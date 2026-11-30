@@ -36,7 +36,7 @@ Layer::Layer(DrawBuffer &buffer, Point origin) noexcept
     if (buffer.empty() || !valid_point(origin))
         return;
 
-    if (buffer.format() != ColorFormat::RGB888 && buffer.format() != ColorFormat::XRGB8888 && buffer.format() != ColorFormat::ARGB8888)
+    if (!render_target_supported(buffer.format()))
         return;
 
     const int64_t right = int64_t(origin.x) + buffer.width() - 1;
@@ -98,6 +98,7 @@ bool Layer::border(const Area &area, const BorderDescriptor &descriptor) noexcep
     if (!descriptor.width || descriptor.sides == BorderSide::None || descriptor.opacity <= 2 || !area.intersects(clip_))
         return true;
     auto *task = new (std::nothrow) DrawTask(area, clip_, descriptor);
+
     if (!task)
         return false;
     append(task);
@@ -184,6 +185,7 @@ bool Layer::polyline(const Point *points, size_t count, const LineDescriptor &de
 
         segment.start = points[i - 1];
         segment.end = points[i];
+
         if (!checked_line_area(segment, part))
             return false;
 
@@ -220,6 +222,7 @@ bool Layer::text(const Area &area, const TextDescriptor &descriptor) noexcept {
     if (descriptor.opacity <= 2 || !*descriptor.text || !area.intersect(clip_, clip))
         return true;
     auto *task = new (std::nothrow) DrawTask(area, clip, descriptor);
+
     if (!task)
         return false;
     append(task);

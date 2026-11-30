@@ -1,3 +1,4 @@
+#include "draw/draw.hpp"
 #include "sdl_app.hpp"
 #include "core/object.hpp"
 #include "display/display.hpp"
@@ -56,7 +57,7 @@ int run_sdl(lacon::Object &root, const char *title, uint32_t width, uint32_t hei
 
     DrawBuffer buffer;
 
-    if (!buffer.allocate(width, height, ColorFormat::XRGB8888)) {
+    if (!buffer.allocate(width, height, render_target_format())) {
         std::fprintf(stderr, "Cannot allocate the example display buffer\n");
         return 1;
     }
@@ -71,6 +72,7 @@ int run_sdl(lacon::Object &root, lacon::Display &display, lacon::SdlWindow &wind
     using namespace lacon;
 
     Group group;
+
     if (!setup_keyboard(group, root))
         return 1;
     SdlPointerInput  input(display);

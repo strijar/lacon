@@ -38,7 +38,7 @@ def setup_keyboard(group, root):
 def run(root, title, width, height, frame_limit=0):
     # Reverse destruction order: loop, input, Display, output, buffer.
     with ui.DrawBuffer() as buffer:
-        require(buffer.allocate(width, height, ui.ColorFormat_XRGB8888))
+        require(buffer.allocate(width, height, ui.render_target_format()))
         with ui.SdlWindow(title, width, height) as output:
             require(output.valid())
             with ui.Display(root, buffer, output) as display:

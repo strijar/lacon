@@ -9,6 +9,11 @@
 
 namespace lacon {
 
+// Compile-time backend selection. RGB888 build supports RGB888/XRGB8888/ARGB8888;
+// RGB565 build supports RGB565 only. Image source formats are independent.
+ColorFormat render_target_format() noexcept; // Preferred target: XRGB8888 or RGB565.
+bool        render_target_supported(ColorFormat format) noexcept;
+
 struct FillDescriptor {
     Color    color;
     uint8_t  opacity = 255;
@@ -86,8 +91,8 @@ bool render_software(Layer &layer) noexcept;
 class Layer {
   public:
     // No allocation. origin maps pixel (0,0) to absolute coordinates.
-    // valid() is false for an empty buffer, invalid bounds, or formats other
-    // than RGB888, XRGB8888 and straight-alpha ARGB8888.
+    // valid() is false for an empty buffer, invalid bounds, or formats not
+    // supported by the selected render target backend.
 
     explicit Layer(DrawBuffer &buffer, Point origin = {}) noexcept;
     ~Layer() noexcept;

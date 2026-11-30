@@ -32,7 +32,7 @@ class SdlWindow : public DisplayOutput {
     }
 
     // This window must outlive Display.
-    // XRGB8888/straight ARGB8888, direct or partial buffer with explicit origin.
+    // Selected target: RGB565 or XRGB8888/straight ARGB8888; explicit buffer origin.
     // Uploads area using buffer stride. First refresh may consist of many strips.
     // Does not present: call present() once AFTER a successful Display::refresh().
 

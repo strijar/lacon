@@ -69,6 +69,11 @@ struct DrawTask {
     }
 };
 
+// Implemented by exactly one compile-time-selected blend backend.
+void blend_fill(DrawBuffer &buffer, const Area &bounds, const DrawTask &task, Color color, uint8_t opacity) noexcept;
+void blend_glyph(DrawBuffer &buffer, const Area &bounds, const Area &clip, const Glyph &glyph, int64_t left, int64_t top, Color color, uint8_t opacity) noexcept;
+void blend_image(DrawBuffer &buffer, const Area &bounds, const DrawTask &task) noexcept;
+
 // Shared mask blending uses the same destination-format rounding as A8 glyphs.
 
 void blend_mask_row(DrawBuffer &buffer, const Area &bounds, int32_t x, int32_t y, const uint8_t *mask, int32_t length, Color color) noexcept;

@@ -1,3 +1,4 @@
+#include "draw/draw.hpp"
 #include "icon_png.hpp"
 #include "common/sdl_app.hpp"
 #include "drivers/sdl_keyboard_input.hpp"
@@ -102,7 +103,7 @@ static int run(const Font &font, const DrawBuffer &icon, unsigned frame_limit) {
     Window     root(font, icon);
     DrawBuffer buffer;
 
-    if (!root.ready() || !buffer.allocate(640, 240, ColorFormat::XRGB8888))
+    if (!root.ready() || !buffer.allocate(640, 240, render_target_format()))
         return 1;
 
     SdlWindow window("Lacon — Button / pointer input", 640, 240);
@@ -112,6 +113,7 @@ static int run(const Font &font, const DrawBuffer &icon, unsigned frame_limit) {
 
     Display display(root, buffer, window);
     Group   group;
+
     if (!examples::setup_keyboard(group, root))
         return 1;
     SdlKeyboardInput keyboard(group);
@@ -132,6 +134,7 @@ static int run(const Font &font, const DrawBuffer &icon, unsigned frame_limit) {
         if (!display.refresh() || !window.present() || !root.callbacks_ok())
             return 1;
         ++frames;
+
         if (frame_limit && frames >= frame_limit)
             break;
         SDL_Delay(16);

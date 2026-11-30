@@ -95,7 +95,7 @@ def main():
     require(icon is not None)
     root = Window(font, icon)
     buffer = ui.DrawBuffer()
-    require(buffer.allocate(640, 240, ui.ColorFormat_XRGB8888))
+    require(buffer.allocate(640, 240, ui.render_target_format()))
 
     # Context order mirrors C++ stack lifetimes; borrowers close first.
 

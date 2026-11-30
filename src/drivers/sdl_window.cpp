@@ -13,6 +13,7 @@
  */
 
 #include "sdl_window.hpp"
+#include "draw/draw.hpp"
 
 #include <SDL.h>
 #include <climits>
@@ -30,16 +31,21 @@ SdlWindow::SdlWindow(const char *title, uint32_t width, uint32_t height) noexcep
 
     video_initialized_ = true;
     window_ = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, int(width), int(height), SDL_WINDOW_SHOWN);
+
     if (!window_)
         return;
 
     // Same LVGL SDL software-display path, no SDL drawing of Lacon primitives.
     renderer_ = SDL_CreateRenderer(window_, -1, SDL_RENDERER_SOFTWARE);
+
     if (!renderer_)
         return;
 
-    // BGRA32 names the byte layout, independent of host endianness.
-    texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_BGRA32, SDL_TEXTUREACCESS_STATIC, int(width), int(height));
+    // RGB565 is a native-endian word; BGRA32 describes the legacy byte layout.
+    const Uint32 format = render_target_format() == ColorFormat::RGB565 ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_BGRA32;
+
+    texture_ = SDL_CreateTexture(renderer_, format, SDL_TEXTUREACCESS_STATIC, int(width), int(height));
+
     if (!texture_)
         return;
 
@@ -52,17 +58,20 @@ SdlWindow::SdlWindow(const char *title, uint32_t width, uint32_t height) noexcep
 SdlWindow::~SdlWindow() noexcept {
     if (texture_)
         SDL_DestroyTexture(texture_);
+
     if (renderer_)
         SDL_DestroyRenderer(renderer_);
+
     if (window_)
         SDL_DestroyWindow(window_);
+
     if (video_initialized_)
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
 bool SdlWindow::flush(const Area &area, const DrawBuffer &buffer, Point buffer_origin) noexcept {
     if (!valid() || closed_ || buffer.empty() ||
-        (buffer.format() != ColorFormat::XRGB8888 && buffer.format() != ColorFormat::ARGB8888) ||
+        (render_target_format() == ColorFormat::RGB565 ? buffer.format() != ColorFormat::RGB565 : (buffer.format() != ColorFormat::XRGB8888 && buffer.format() != ColorFormat::ARGB8888)) ||
         buffer.stride() > size_t(INT_MAX) || area.empty())
         return false;
 

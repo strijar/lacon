@@ -73,7 +73,7 @@ assert button is reference()
 
 if hasattr(ui, 'SdlWindow'):
     with ui.DrawBuffer() as buffer:
-        assert buffer.allocate(80, 40, ui.ColorFormat_XRGB8888)
+        assert buffer.allocate(80, 40, ui.render_target_format())
         with ui.SdlWindow('Python virtual drawing', 80, 40) as output:
             with ui.Display(root, buffer, output) as display:
                 assert display.refresh() and output.present()
