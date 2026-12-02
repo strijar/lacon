@@ -30,7 +30,24 @@ class Window : public Object {
                                  "Type more lines to see the cursor follow vertically."))
             return;
 
+        // The same character-sized rectangle: filled block, underline, or frame.
+
+        first_->set_cursor_position(7);
+        password->set_cursor_position(2);
         multiline->set_cursor_position(0);
+
+        if (!password->set_local_style(P::BgOpacity, 0, { Part::Cursor, State::Default }) ||
+            !password->set_local_style(P::TextColor, Color::hex(0xffffff), { Part::Cursor, State::Default }) ||
+            !password->set_local_style(P::BorderWidth, 2, { Part::Cursor, State::Default }) ||
+            !password->set_local_style(P::BorderSide, int32_t(BorderSide::Bottom), { Part::Cursor, State::Default }) ||
+            !password->set_local_style(P::BorderColor, Color::hex(0xffdb77), { Part::Cursor, State::Default }) ||
+            !multiline->set_local_style(P::BgOpacity, 0, { Part::Cursor, State::Default }) ||
+            !multiline->set_local_style(P::TextColor, Color::hex(0xffffff), { Part::Cursor, State::Default }) ||
+            !multiline->set_local_style(P::BorderWidth, 1, { Part::Cursor, State::Default }) ||
+            !multiline->set_local_style(P::BorderColor, Color::hex(0xffdb77), { Part::Cursor, State::Default }) ||
+            !multiline->set_local_style(P::PadLeft, 1, { Part::Cursor, State::Default }) ||
+            !multiline->set_local_style(P::PadRight, 1, { Part::Cursor, State::Default }))
+            return;
 
         if (!label("Password: masked", 475, 40, 220))
             return;
@@ -92,9 +109,9 @@ class Window : public Object {
             !field->set_local_style(P::BorderOpacity, 255) ||
             !field->set_local_style(P::BorderColor, Color::hex(0x6488a7)) ||
             !field->set_local_style(P::Opacity, 100, { Part::Main, State::Disabled }) ||
-            !field->set_local_style(P::Width, 2, { Part::Cursor, State::Default }) ||
             !field->set_local_style(P::BgColor, Color::hex(0xffdb77), { Part::Cursor, State::Default }) ||
             !field->set_local_style(P::BgOpacity, 255, { Part::Cursor, State::Default }) ||
+            !field->set_local_style(P::TextColor, Color::hex(0x182330), { Part::Cursor, State::Default }) ||
             !field->add_event_handler<&Window::changed>(EventCode::ValueChanged, this) ||
             !field->add_event_handler<&Window::submitted>(EventCode::Ready, this))
             return nullptr;

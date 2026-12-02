@@ -60,6 +60,7 @@ def main():
 
         require(field.set_local_style(ui.StyleProperty_BgColor, ui.Color.hex(0xffd777), selector(ui.Part_Cursor)))
         require(field.set_local_style(ui.StyleProperty_BgOpacity, 255, selector(ui.Part_Cursor)))
+        require(field.set_local_style(ui.StyleProperty_TextColor, ui.Color.hex(0x182330), selector(ui.Part_Cursor)))
         require(field.add_event_handler(ui.EventCode_Focused, focus))
         require(field.add_event_handler(ui.EventCode_Ready, lambda e: status.set_text('Textarea Ready: one-line Enter or keyboard OK.')))
         fields.append(field)

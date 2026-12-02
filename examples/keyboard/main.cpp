@@ -97,6 +97,7 @@ class Window : public Object {
             !ta->set_local_style(P::TextColor, Color::hex(0xffffff)) || !ta->set_local_style(P::PadLeft, 8) || !ta->set_local_style(P::PadTop, 8) ||
             !ta->set_local_style(P::BgColor, Color::hex(0xffd777), { Part::Cursor, State::Default }) ||
             !ta->set_local_style(P::BgOpacity, 255, { Part::Cursor, State::Default }) ||
+            !ta->set_local_style(P::TextColor, Color::hex(0x182330), { Part::Cursor, State::Default }) ||
             !ta->add_event_handler<&Window::focus>(EventCode::Focused, this) || !ta->add_event_handler<&Window::entered>(EventCode::Ready, this))
             return nullptr;
         return ta;

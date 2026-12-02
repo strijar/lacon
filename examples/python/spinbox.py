@@ -34,9 +34,9 @@ def main():
         require(s.set_local_style(ui.StyleProperty_PadTop, 10))
         selector = ui.StyleSelector()
         selector.part = ui.Part_Cursor
-        require(s.set_local_style(ui.StyleProperty_Width, 2, selector))
         require(s.set_local_style(ui.StyleProperty_BgColor, ui.Color.hex(0xffdb77), selector))
         require(s.set_local_style(ui.StyleProperty_BgOpacity, 255, selector))
+        require(s.set_local_style(ui.StyleProperty_TextColor, ui.Color.hex(0x182330), selector))
 
         def changed(event, field=s):
             require(status.set_text('Value: {} | Step: {}\n{}'.format(field.value(), field.step(), field.text())))

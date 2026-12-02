@@ -59,9 +59,10 @@ class Window : public Object {
         if (!s || !s->valid() || !s->set_font(font_) || !s->set_position(x, y) || !s->set_size(310, 50) ||
             !s->set_local_style(P::BgColor, Color::hex(0x263e55)) || !s->set_local_style(P::BgOpacity, 255) ||
             !s->set_local_style(P::TextColor, Color::hex(0xffffff)) || !s->set_local_style(P::PadLeft, 10) ||
-            !s->set_local_style(P::PadTop, 10) || !s->set_local_style(P::Width, 2, { Part::Cursor, State::Default }) ||
+            !s->set_local_style(P::PadTop, 10) ||
             !s->set_local_style(P::BgColor, Color::hex(0xffdb77), { Part::Cursor, State::Default }) ||
             !s->set_local_style(P::BgOpacity, 255, { Part::Cursor, State::Default }) ||
+            !s->set_local_style(P::TextColor, Color::hex(0x182330), { Part::Cursor, State::Default }) ||
             !s->add_event_handler<&Window::changed>(EventCode::ValueChanged, this))
             return nullptr;
 

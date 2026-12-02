@@ -12,7 +12,8 @@ namespace lacon {
 // Owns editable UTF-8. Cursor positions count Unicode scalars, not bytes/graphemes.
 // LTR/left aligned; no selection, clipboard, IME preedit or blink.
 // Password is visual masking only; text() still returns the original plaintext.
-// Text uses Main styles; the thin cursor uses Cursor Width (minimum 1) and rectangle styles.
+// Text uses Main styles. Cursor covers the current character, expanded by its
+// padding and border; rectangle/text styles belong to Part::Cursor (Width is ignored).
 
 class Keyboard;
 
@@ -86,23 +87,33 @@ class Textarea : public Object {
     friend class Keyboard;
     Keyboard *keyboards_ = nullptr; // Non-owning intrusive bindings; no callbacks on detach.
 
+    struct CursorGeometry {
+        Point       position;
+        std::size_t byte = 0;
+        int32_t     width = 0;
+    };
+
+    bool        draw_cursor(Layer &layer, const TextDescriptor &text, const CursorGeometry &cursor, Point origin) const noexcept;
     bool        replace(uint32_t first, uint32_t last, const char *insert, bool notify = true) noexcept;
     std::size_t byte_position(uint32_t position) const noexcept;
     bool        descriptor(TextDescriptor &d) const noexcept;
-    bool        geometry(TextDescriptor &d, Area &content, Point &cursor, Point &offset) const noexcept;
-    bool        locate(const TextDescriptor &d, int32_t width, Point &position) const noexcept;
+    bool        geometry(TextDescriptor &d, Area &content, CursorGeometry &cursor, Point &offset) const noexcept;
+    bool        locate(const TextDescriptor &d, int32_t width, CursorGeometry &cursor) const noexcept;
     bool        hit_position(const TextDescriptor &d, int32_t width, Point point, uint32_t &index) const noexcept;
     void        move_vertical(bool down) noexcept;
     bool        advance(const TextDescriptor &d, std::size_t &byte, int32_t &width) const noexcept;
     void        place_cursor(Point point) noexcept;
 
-    char    *text_ = nullptr;
-    char    *mask_ = nullptr;
-    uint32_t length_ = 0;
-    uint32_t cursor_ = 0;
-    int32_t  preferred_x_ = -1;
-    bool     one_line_ = true;
-    bool     password_ = false;
+    // Text tasks borrow this UTF-8 scalar until rendering, just like text_/mask_.
+
+    mutable char cursor_letter_[5] = {};
+    char        *text_ = nullptr;
+    char        *mask_ = nullptr;
+    uint32_t     length_ = 0;
+    uint32_t     cursor_ = 0;
+    int32_t      preferred_x_ = -1;
+    bool         one_line_ = true;
+    bool         password_ = false;
 };
 
 } // namespace lacon

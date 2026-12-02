@@ -270,7 +270,7 @@ bool Textarea::advance(const TextDescriptor &d, std::size_t &byte, int32_t &widt
 }
 
 // Use exactly the renderer's line boundaries, including consumed wrap spaces.
-bool Textarea::locate(const TextDescriptor &d, int32_t width, Point &position) const noexcept {
+bool Textarea::locate(const TextDescriptor &d, int32_t width, CursorGeometry &cursor) const noexcept {
     std::size_t target = 0;
 
     for (uint32_t i = 0; i < cursor_; ++i)
@@ -310,11 +310,38 @@ bool Textarea::locate(const TextDescriptor &d, int32_t width, Point &position) c
             return false;
     }
 
-    position = { int32_t(x), int32_t(y) };
+    std::size_t next = target;
+    uint32_t    letter = text_next(d.text, next);
+    Glyph       glyph;
+
+    if (!d.font->glyph(letter == 0 || letter == '\n' || letter == '\r' ? ' ' : letter, 0, glyph))
+        return false;
+
+    // LVGL refr_cursor_area: an end-of-line cursor may occupy the next line.
+
+    if (!one_line_ && x + glyph.advance > int64_t(width) - 1) {
+        x = 0;
+        y += unit;
+
+        if (letter) {
+            target = next;
+            letter = text_next(d.text, next);
+        }
+
+        if (!d.font->glyph(letter == 0 || letter == '\n' || letter == '\r' ? ' ' : letter, 0, glyph))
+            return false;
+    }
+
+    if (y > coord_max)
+        return false;
+
+    cursor.position = { int32_t(x), int32_t(y) };
+    cursor.byte = target;
+    cursor.width = glyph.advance;
     return true;
 }
 
-bool Textarea::geometry(TextDescriptor &d, Area &content, Point &cursor, Point &offset) const noexcept {
+bool Textarea::geometry(TextDescriptor &d, Area &content, CursorGeometry &cursor, Point &offset) const noexcept {
     if (!descriptor(d))
         return false;
 
@@ -339,9 +366,9 @@ bool Textarea::geometry(TextDescriptor &d, Area &content, Point &cursor, Point &
     // LVGL cursor reveal, with no animation. Keep line width unchanged when wrapping.
 
     if (one_line_)
-        offset.x = max(0, cursor.x - content.width() + min(content.width(), d.font->line_height()));
+        offset.x = max(0, cursor.position.x - content.width() + min(content.width(), d.font->line_height()));
 
-    offset.y = max(0, cursor.y - content.height() + min(content.height(), d.font->line_height()));
+    offset.y = max(0, cursor.position.y - content.height() + min(content.height(), d.font->line_height()));
     return true;
 }
 
@@ -409,7 +436,8 @@ bool Textarea::hit_position(const TextDescriptor &d, int32_t width, Point point,
 void Textarea::place_cursor(Point point) noexcept {
     TextDescriptor d;
     Area           content;
-    Point          cursor, offset;
+    CursorGeometry cursor;
+    Point          offset;
 
     if (!geometry(d, content, cursor, offset) || content.empty())
         return;
@@ -430,19 +458,20 @@ void Textarea::move_vertical(bool down) noexcept {
 
     TextDescriptor d;
     Area           content;
-    Point          cursor, offset;
+    CursorGeometry cursor;
+    Point          offset;
     Size           size;
 
     if (!geometry(d, content, cursor, offset) || content.empty() || !measure_text(d, content.width(), size))
         return;
 
     const int32_t unit = d.font->line_height() + d.line_space;
-    const int64_t y = int64_t(cursor.y) + (down ? unit : -unit);
+    const int64_t y = int64_t(cursor.position.y) + (down ? unit : -unit);
 
     if (y < 0 || y >= size.height)
         return;
 
-    const int32_t goal = preferred_x_ < 0 ? cursor.x : preferred_x_;
+    const int32_t goal = preferred_x_ < 0 ? cursor.position.x : preferred_x_;
     uint32_t      index;
 
     if (!hit_position(d, content.width(), { goal, int32_t(y) }, index))
@@ -496,24 +525,76 @@ void Textarea::on_event(Event &event) noexcept {
     // All callback-producing branches end here: the owner may have been deleted.
 }
 
+bool Textarea::draw_cursor(Layer &layer, const TextDescriptor &text, const CursorGeometry &cursor, Point origin) const noexcept {
+    const int32_t border = style_value(StyleProperty::BorderWidth, Part::Cursor).number;
+    const int64_t left = int64_t(style_value(StyleProperty::PadLeft, Part::Cursor).number) + border;
+    const int64_t right = int64_t(style_value(StyleProperty::PadRight, Part::Cursor).number) + border;
+    const int64_t top = int64_t(style_value(StyleProperty::PadTop, Part::Cursor).number) + border;
+    const int64_t bottom = int64_t(style_value(StyleProperty::PadBottom, Part::Cursor).number) + border;
+    const int64_t x = int64_t(origin.x) + cursor.position.x;
+    const int64_t y = int64_t(origin.y) + cursor.position.y;
+    const int64_t x1 = x - left - text.letter_space / 2;
+    const int64_t y1 = y - top;
+    const int64_t x2 = x + right + cursor.width - 1 + (int64_t(text.letter_space) + 1) / 2;
+    const int64_t y2 = y + bottom + text.font->line_height() - 1;
+
+    if (border < 0 || x1 < coord_min || x1 > coord_max || y1 < coord_min || y1 > coord_max ||
+        x2 < coord_min || x2 > coord_max || y2 < coord_min || y2 > coord_max)
+        return false;
+
+    Area caret { int32_t(x1), int32_t(y1), int32_t(x2), int32_t(y2) };
+
+    if (!draw_part(layer, caret, Part::Cursor))
+        return false;
+
+    TextDescriptor letter;
+
+    letter.color = style_value(StyleProperty::TextColor, Part::Cursor).color;
+
+    // Avoid painting antialiased glyphs twice for a transparent cursor.
+
+    if (style_value(StyleProperty::BgOpacity, Part::Cursor).number <= 2 &&
+        letter.color.to_rgb888() == text.color.to_rgb888())
+        return true;
+
+    std::size_t    end = cursor.byte;
+    const uint32_t codepoint = text_next(text.text, end);
+
+    if (!codepoint || codepoint == '\n' || codepoint == '\r')
+        return true;
+
+    std::memcpy(cursor_letter_, text.text + cursor.byte, end - cursor.byte);
+    cursor_letter_[end - cursor.byte] = 0;
+    letter.text = cursor_letter_;
+    letter.font = static_cast<const Font *>(style_value(StyleProperty::TextFont, Part::Cursor).pointer);
+    letter.opacity = uint8_t(clamp(style_value(StyleProperty::TextOpacity, Part::Cursor).number, 0, 255));
+    if (draw_opacity() < 253)
+        letter.opacity = uint8_t((uint32_t(letter.opacity) * draw_opacity()) >> 8);
+    letter.wrap = false;
+
+    // LVGL draws the scalar inside the cursor padding/border, without kerning.
+
+    if (x1 + left < coord_min || x1 + left > coord_max || y < coord_min || y > coord_max)
+        return false;
+
+    caret.x1 = int32_t(x1 + left);
+    caret.y1 = int32_t(y);
+    return layer.text(caret, letter);
+}
+
 bool Textarea::on_draw(Layer &layer) const noexcept {
     if (!Object::on_draw(layer))
         return false;
 
     TextDescriptor d;
     Area           content;
-    Point          cursor, offset;
+    CursorGeometry cursor;
+    Point          offset;
 
     if (!geometry(d, content, cursor, offset))
         return false;
 
     if (content.empty())
-        return true;
-
-    Area       clip;
-    const Area saved = layer.clip();
-
-    if (!saved.intersect(content, clip))
         return true;
 
     const int64_t x = int64_t(content.x1) - offset.x;
@@ -522,25 +603,25 @@ bool Textarea::on_draw(Layer &layer) const noexcept {
     if (x < coord_min || y < coord_min)
         return false;
 
-    Area text_area = content;
+    Area       text_area = content;
+    Area       clip;
+    const Area saved = layer.clip();
+    bool       result = true;
 
     text_area.x1 = int32_t(x);
     text_area.y1 = int32_t(y);
-    layer.set_clip(clip);
 
-    bool result = layer.text(text_area, d);
+    if (saved.intersect(content, clip)) {
+        layer.set_clip(clip);
+        result = layer.text(text_area, d);
+    }
 
-    if (result && (state() & State::Focused) != State::Default && (state() & State::Disabled) == State::Default) {
-        Area caret = content;
+    // Cursor padding can extend beyond the text content, as in LVGL DRAW_MAIN.
 
-        caret.x1 = min(content.x2, int32_t(x + cursor.x));
-        caret.y1 = int32_t(y + cursor.y);
-
-        const int32_t width = clamp(style_value(StyleProperty::Width, Part::Cursor).number, 1, content.width());
-
-        caret.x2 = min(content.x2, caret.x1 + width - 1);
-        caret.y2 = min(content.y2, caret.y1 + d.font->line_height() - 1);
-        result = draw_part(layer, caret, Part::Cursor);
+    if (result && (state() & State::Focused) != State::Default && (state() & State::Disabled) == State::Default &&
+        saved.intersect(area(), clip)) {
+        layer.set_clip(clip);
+        result = draw_cursor(layer, d, cursor, { int32_t(x), int32_t(y) });
     }
 
     layer.set_clip(saved);
