@@ -1,7 +1,8 @@
 /* Adapted from LVGL e69930b22c79def511f5985b3028d56d0b7dcf79:
  * widgets/spinbox/lv_spinbox.c: formatting, decimal step, pointer/key selection,
  * range saturation, rollover and zero crossing. Textarea remains the base class.
- * int64 intermediates avoid int32 overflow/abs(INT32_MIN). No encoder or free text. */
+ * int64 storage supports ten-digit values; format bounds keep arithmetic safe.
+ * No encoder or free text. */
 
 /*
  * MIT licence
@@ -30,7 +31,7 @@ int64_t power10(uint32_t digits) noexcept {
     return result;
 }
 
-uint32_t limit(int32_t low, int32_t high, uint32_t digits) noexcept {
+uint32_t limit(int64_t low, int64_t high, uint32_t digits) noexcept {
     const int64_t a = low < 0 ? -int64_t(low) : low;
     const int64_t b = high < 0 ? -int64_t(high) : high;
     const int64_t magnitude = a > b ? a : b;
@@ -40,8 +41,8 @@ uint32_t limit(int32_t low, int32_t high, uint32_t digits) noexcept {
                                                                  : format_limit);
 }
 
-int32_t bounded(int64_t value, int32_t low, int32_t high) noexcept {
-    return int32_t(value < low ? low : value > high ? high
+int64_t bounded(int64_t value, int64_t low, int64_t high) noexcept {
+    return int64_t(value < low ? low : value > high ? high
                                                     : value);
 }
 
@@ -54,7 +55,7 @@ Spinbox::Spinbox(Object *parent) noexcept
 
 Spinbox::~Spinbox() noexcept = default;
 
-bool Spinbox::apply(int32_t value, int32_t low, int32_t high, uint32_t digits, uint32_t decimal, uint32_t step) noexcept {
+bool Spinbox::apply(int64_t value, int64_t low, int64_t high, uint32_t digits, uint32_t decimal, uint32_t step) noexcept {
     value = bounded(value, low, high);
 
     const uint32_t maximum_step = limit(low, high, digits);
@@ -99,11 +100,11 @@ bool Spinbox::apply(int32_t value, int32_t low, int32_t high, uint32_t digits, u
     return !changed || send_event(EventCode::ValueChanged);
 }
 
-bool Spinbox::set_value(int32_t value) noexcept {
+bool Spinbox::set_value(int64_t value) noexcept {
     return apply(value, minimum_, maximum_, digits_, decimal_, step_);
 }
 
-bool Spinbox::set_range(int32_t low, int32_t high) noexcept {
+bool Spinbox::set_range(int64_t low, int64_t high) noexcept {
     const int64_t bound = power10(digits_) - 1;
 
     if (low > high || int64_t(low) < -bound || int64_t(high) > bound)
@@ -117,8 +118,8 @@ bool Spinbox::set_digit_format(uint32_t digits, uint32_t decimal) noexcept {
         return false;
 
     const int64_t bound = power10(digits) - 1;
-    const int32_t low = bounded(minimum_, int32_t(bound > INT32_MAX ? INT32_MIN : -bound), int32_t(bound > INT32_MAX ? INT32_MAX : bound));
-    const int32_t high = bounded(maximum_, int32_t(bound > INT32_MAX ? INT32_MIN : -bound), int32_t(bound > INT32_MAX ? INT32_MAX : bound));
+    const int64_t low = bounded(minimum_, -bound, bound);
+    const int64_t high = bounded(maximum_, -bound, bound);
 
     return apply(value_, low, high, digits, decimal, step_);
 }
